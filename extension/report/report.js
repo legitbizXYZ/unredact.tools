@@ -177,6 +177,8 @@ async function deepAvailable() {
   const base = (settings.deepScanUrl || "").replace(/\/$/, "");
   if (!base) return;
   try {
+    const u = new URL(base);
+    if (!(await chrome.permissions.contains({ origins: [`${u.protocol}//${u.hostname}/*`] }))) return; // not allowed in settings
     const r = await fetch(`${base}/api/info`, { signal: AbortSignal.timeout(1200) });
     const info = await r.json();
     $("deep").hidden = false;

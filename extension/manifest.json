@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "unredact.tools",
   "short_name": "unredact",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "See what a file gives away before you upload it. Catches GPS, authors, fake redactions and hidden text, then cleans it. 100% local.",
   "homepage_url": "https://unredact.tools",
   "minimum_chrome_version": "116",
@@ -15,7 +15,7 @@
   "background": { "service_worker": "background.js", "type": "module" },
   "options_page": "options/options.html",
   "permissions": ["contextMenus", "storage", "scripting", "offscreen", "activeTab"],
-  "host_permissions": [
+  "optional_host_permissions": [
     "https://mail.google.com/*",
     "https://outlook.live.com/*",
     "https://outlook.office.com/*",
@@ -42,9 +42,10 @@
     "https://*.sharepoint.com/*",
     "https://app.box.com/*",
     "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "https://*/*",
+    "http://*/*"
   ],
-  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }

@@ -57,3 +57,9 @@ export function matchesUrl(patterns, url) {
 }
 
 export const siteFor = (url) => DEFAULT_SITES.find((s) => matchesUrl(s.matches, url));
+
+// Host access is optional: Chrome grants it per site, on a click. A site is live only when it is
+// switched on in settings *and* granted.
+export const granted = (origins) => chrome.permissions.contains({ origins }).catch(() => false);
+export const requestHosts = (origins) => chrome.permissions.request({ origins }).catch(() => false);
+export const allSiteMatches = () => DEFAULT_SITES.flatMap((x) => x.matches);

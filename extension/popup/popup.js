@@ -1,4 +1,4 @@
-import { getSettings, setSettings, matchesUrl, siteFor, activeMatches } from "../shared/settings.js";
+import { getSettings, setSettings, matchesUrl, siteFor, activeMatches, granted, requestHosts } from "../shared/settings.js";
 
 const $ = (id) => document.getElementById(id);
 const FILEISH = /\.(pdf|jpe?g|png|webp|gif|tiff?|heic|heif|docx|xlsx|pptx|txt|csv|mp4|mov)(?:$|[?#])/i;
@@ -10,14 +10,15 @@ let u = null;
 try { u = new URL(url); } catch { /* chrome:// etc. */ }
 const web = u && /^https?:$/.test(u.protocol);
 
-function paint() {
-  const on = web && matchesUrl(activeMatches(s), url);
+async function paint() {
+  const m = web ? activeMatches(s).filter((p) => matchesUrl([p], url)) : [];
+  const on = m.length > 0 && (await granted(m));
   $("host").textContent = web ? u.hostname : "Not a web page";
   $("toggle").checked = !!on;
   $("toggle").disabled = !web;
   $("status").innerHTML = on ? '<span class="status-on">● Clean before send is on</span>' : web ? "Clean before send is off here" : "Uploads can only be checked on websites";
 }
-paint();
+await paint();
 
 $("toggle").onchange = async (e) => {
   const want = e.target.checked;
@@ -29,12 +30,17 @@ $("toggle").onchange = async (e) => {
   if (want && !known) {
     if (!s.custom.includes(pat)) s.custom.push(pat);
     setSettings({ custom: s.custom });
-    if (!(await chrome.permissions.request({ origins: [pat] }).catch(() => false))) {
+    if (!(await requestHosts([pat]))) {
       s.custom = s.custom.filter((p) => p !== pat);
       await setSettings({ custom: s.custom });
       e.target.checked = false;
       return;
     }
+  }
+  if (want && known) {
+    s.sites[known.id] = true;
+    await setSettings({ sites: s.sites });
+    if (!(await requestHosts(known.matches))) { e.target.checked = false; return; }
   }
   if (known) s.sites[known.id] = want;
   s.custom = s.custom.filter((p) => p !== pat);
@@ -42,7 +48,7 @@ $("toggle").onchange = async (e) => {
   // a toggle-off on a custom site that matched via a wildcard: drop any custom pattern matching it
   if (!want) s.custom = s.custom.filter((p) => !matchesUrl([p], url));
   await setSettings({ sites: s.sites, custom: s.custom });
-  paint();
+  await paint();
   $("reload").hidden = false;
 };
 
