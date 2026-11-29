@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "unredact-tools"
-version = "0.2.0"
+dynamic = ["version"]
 description = "See what metadata and hidden content your files leak, then scrub them."
 requires-python = ">=3.10"
 dependencies = ["pillow>=10.3", "pymupdf>=1.24", "pikepdf>=8", "lxml>=5"]
@@ -33,3 +33,6 @@ packages = ["unredact_tools", "unredact_tools.models"]
 
 [tool.setuptools.package-data]
 "unredact_tools.models" = ["*.onnx", "LICENSE-*", "README.md"]
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
