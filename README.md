@@ -4,11 +4,11 @@
 
 ### See what your files give away before someone else does. Then scrub it.
 
-[![tests](https://github.com/NPCmillionaire/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/NPCmillionaire/unredact.tools/actions/workflows/tests.yml)
-![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
-![local-first](https://img.shields.io/badge/runs-100%25%20local-2ea44f)
-![formats](https://img.shields.io/badge/formats-images%20·%20PDF%20·%20Office%20·%20media%20·%20text-6f42c1)
-![version](https://img.shields.io/badge/version-0.2.0-555)
+[![tests](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml)
+![python](https://img.shields.io/badge/python-3.10%2B-050505?logo=python&logoColor=10b981)
+![local-first](https://img.shields.io/badge/runs-100%25%20local-10b981)
+![license](https://img.shields.io/badge/license-MIT-050505)
+[![legit{biz}](https://img.shields.io/badge/legit%7Bbiz%7D-%E2%80%94research-10b981?labelColor=050505)](https://research.legitbiz.xyz)
 
 [**Install**](#-install) · [**Usage**](#-usage) · [**Tor**](#-tor-onion-service) · [**What it detects**](#-what-it-detects) · [**How sanitizing works**](#-how-sanitizing-works) · [**Roadmap**](#-roadmap)
 
@@ -79,7 +79,7 @@ Good tools exist (ExifTool, mat2, Dangerzone), but each one does a single job, a
 **One line** (macOS and Linux: Homebrew, apt, dnf, pacman, zypper, apk):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/NPCmillionaire/unredact.tools/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/legitbizXYZ/unredact.tools/main/install.sh | bash
 ```
 
 The installer finds Python 3.10+, installs `tesseract` and `ffmpeg` (it asks first), and puts everything in its own virtualenv under `~/.local/share/unredact.tools`. Nothing touches your system Python. It links `unredact.tools`, `unredact` and `unredact-file` into `~/.local/bin`, then checks which features are working.
@@ -95,7 +95,7 @@ Re-running it updates to the latest version. The installer is tested on clean Ub
 **From source:**
 
 ```bash
-git clone https://github.com/NPCmillionaire/unredact.tools
+git clone https://github.com/legitbizXYZ/unredact.tools
 cd unredact.tools
 pip install -e ".[all]"            # or just `pip install -e .` for metadata-only
 brew install tesseract ffmpeg      # apt install tesseract-ocr ffmpeg on Linux
@@ -257,7 +257,7 @@ Colors follow your terminal: they're off automatically when piped, and `NO_COLOR
 The exit code is `0` when nothing high or critical is found and `2` when something is, so you can block a release that would publish leaky files:
 
 ```yaml
-- run: pip install git+https://github.com/NPCmillionaire/unredact.tools
+- run: pip install git+https://github.com/legitbizXYZ/unredact.tools
 - run: unredact.tools scan public/**/*.{pdf,jpg,png,docx} --no-color
 ```
 
@@ -565,7 +565,7 @@ unredact.tools scan ./demo/* --extract ./demo/loot
 
 <div align="center">
 
-**[unredact.tools](https://unredact.tools)** · built by [NPCmillionaire](https://github.com/NPCmillionaire) · Cloudsculpting Labs
+**[unredact.tools](https://unredact.tools)** · built by [legit{biz} —research](https://github.com/legitbizXYZ) · [legitbiz.xyz](https://legitbiz.xyz)
 
 <sub>Know what you're sharing.</sub>
 

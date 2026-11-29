@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # unredact.tools installer
 #
-#   curl -fsSL https://raw.githubusercontent.com/NPCmillionaire/unredact.tools/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/legitbizXYZ/unredact.tools/main/install.sh | bash
 #
 # Options (pass after `bash -s --` when piping, e.g. `| bash -s -- --minimal`):
 #   --minimal       metadata scanning only (no OCR / vision / city odds)
@@ -19,7 +19,7 @@
 #   4. links the commands unredact.tools, unredact and unredact-file into ~/.local/bin
 set -euo pipefail
 
-REPO="https://github.com/NPCmillionaire/unredact.tools"
+REPO="https://github.com/legitbizXYZ/unredact.tools"
 PREFIX="${UNREDACT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/unredact.tools}"
 BIN_DIR="${UNREDACT_BIN:-$HOME/.local/bin}"
 VENV="$PREFIX/venv"
@@ -45,7 +45,7 @@ usage() {
   cat <<'HELP'
 unredact.tools installer
 
-  curl -fsSL https://raw.githubusercontent.com/NPCmillionaire/unredact.tools/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/legitbizXYZ/unredact.tools/main/install.sh | bash
   curl -fsSL .../install.sh | bash -s -- [options]
 
 options:
