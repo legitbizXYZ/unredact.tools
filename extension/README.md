@@ -2,13 +2,20 @@
 
 Checks files before they leave your browser. Everything runs on your device; no file is sent anywhere.
 
+- **Chrome Web Store**: [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/ipjgdfniodlnhmnbbgcepnkckhddengj?utm_source=item-share-cb)
 - **Right-click → "Inspect with unredact.tools"** on any image, PDF, video or download link. A report opens with what the file gives away (GPS, authors, text under black boxes, deleted text in earlier revisions, attachments, comments, thumbnails, motion-photo video). From there you can download a clean copy or the recovered artifacts.
 - **Clean before send.** On Gmail, Outlook, Proton, Slack, Discord, X, Reddit, Telegram, WhatsApp, Facebook, LinkedIn, GitHub, Google Drive, Dropbox, OneDrive and Box (each can be turned off, and you can add other sites), uploads through the file picker or drag-and-drop are held for a moment and scanned. If anything leaks, a toast offers **Clean & Upload**, **Upload Original** or **Cancel**.
 
-## Install (development)
+## Install
 
-1. `chrome://extensions` → turn on Developer mode → **Load unpacked** → choose this `extension/` folder.
-2. Reload any tabs that were already open on protected sites.
+- **From Chrome Web Store (recommended)**: [unredact.tools on Chrome Web Store](https://chromewebstore.google.com/detail/ipjgdfniodlnhmnbbgcepnkckhddengj?utm_source=item-share-cb)
+- **Development / unpacked**:
+  1. `chrome://extensions` → turn on Developer mode → **Load unpacked** → choose this `extension/` folder.
+  2. Reload any tabs that were already open on protected sites.
+
+## Badge and running total
+
+The toolbar badge shows a green count of leaks stopped (uploads blocked or cleaned) and keeps counting across restarts. The popup shows the running total — e.g. "47 leaks removed from 12 uploads" — stored locally on your device. Reset it from Settings.
 
 ## What it covers
 

@@ -5,19 +5,28 @@
 <title>unredact.tools</title>
 <link rel="stylesheet" href="../shared/ui.css">
 <style>
-  body { width: 320px; padding: 14px 16px 12px; font-size: 14px; }
-  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .brand { font-size: 15px; }
-  .head a { color: var(--muted); font-size: 12px; text-decoration: none; }
-  .head a:hover { color: var(--text); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; }
+  body { width: 330px; padding: 14px 14px 12px; font-size: 13px; }
+  .head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line-subtle); }
+  .brand { font-size: 14px; }
+  .head a { color: var(--dim); font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+  .head a:hover { color: var(--accent); }
+  .site { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 12px 12px 14px; margin-bottom: 10px; transition: border-color .2s, box-shadow .2s, background-color .2s; }
+  .site::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--line); transition: background-color .2s; }
+  .site.on { border-color: var(--accent-border); background: var(--accent-bg); box-shadow: 0 0 22px rgba(16, 185, 129, .1); }
+  .site.on::before { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
   .row { display: flex; align-items: center; gap: 10px; }
   .row .lbl { flex: 1; min-width: 0; }
-  .host { font: 600 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .status-on { color: var(--ok); }
-  .btn { width: 100%; margin-top: 8px; display: block; }
-  .foot { color: var(--dim); font-size: 11.5px; margin-top: 8px; line-height: 1.4; }
+  .host { font: 600 13px var(--mono); color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { color: var(--dim); font-size: 11.5px; margin-top: 3px; }
+  .site.on .sub { color: var(--accent); }
+  .site.on #status::before { content: "● "; }
+  .reload { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--med); font-size: 11.5px; display: flex; justify-content: space-between; gap: 8px; }
+  .reload button { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; }
+  .reload button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn { width: 100%; margin-top: 8px; }
+  .foot { color: var(--dim); font-size: 11.5px; margin: 12px 0 0; line-height: 1.55; }
+  .foot b { color: var(--muted); font-weight: 600; }
+  .foot::before { content: "$ "; color: rgba(16, 185, 129, .7); }
 </style>
 <script type="module" src="popup.js"></script>
 </head>
@@ -27,20 +36,22 @@
     <a href="#" id="opts">Settings</a>
   </div>
 
-  <div class="card">
+  <div class="site" id="site">
     <div class="row">
       <div class="lbl">
         <div class="host" id="host">this site</div>
-        <div class="sub" id="status">Clean before send is off here</div>
+        <div class="sub" id="status">Uploads here aren't checked</div>
       </div>
       <label class="switch" title="Check uploads on this site"><input type="checkbox" id="toggle" aria-label="Check uploads on this site"><span></span></label>
     </div>
-    <div class="sub" id="reload" hidden>Reload the page to apply.</div>
+    <div class="reload" id="reload" hidden><span>Reload the page to apply.</span><button type="button" id="reloadbtn">Reload</button></div>
   </div>
 
-  <button class="btn primary" id="inspect-page" hidden>Inspect the file in this tab</button>
-  <button class="btn ghost" id="inspect-local">Inspect a file on this computer…</button>
+  <p class="foot" id="leakstats" hidden>Stopped <b id="leakstats-n">0</b> leaks across <b id="leakstats-u">0</b> uploads <a href="#" id="leakstats-reset">reset</a></p>
 
-  <p class="foot">Right-click any image, PDF or download link and choose <b>Inspect with unredact.tools</b>. Everything is checked on this device.</p>
+  <button class="btn" id="inspect-page" hidden>Inspect the file in this tab</button>
+  <button class="btn ghost" id="inspect-local">Inspect a file on this computer</button>
+
+  <p class="foot">Right-click any image, PDF or download link and choose <b>Inspect with unredact.tools</b>. Files never leave this device.</p>
 </body>
 </html>

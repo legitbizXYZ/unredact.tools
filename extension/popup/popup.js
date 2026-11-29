@@ -16,9 +16,26 @@ async function paint() {
   $("host").textContent = web ? u.hostname : "Not a web page";
   $("toggle").checked = !!on;
   $("toggle").disabled = !web;
-  $("status").innerHTML = on ? '<span class="status-on">● Clean before send is on</span>' : web ? "Clean before send is off here" : "Uploads can only be checked on websites";
+  $("site").classList.toggle("on", !!on);
+  $("status").textContent = on ? "Uploads checked before sending" : web ? "Uploads here aren't checked" : "Uploads can only be checked on websites";
 }
 await paint();
+
+// Running total of leaks stopped (kept locally by the service worker).
+const statsEl = $("leakstats");
+const st = await chrome.storage.local.get({ urStats: { removed: 0, uploads: 0 } }).catch(() => ({ urStats: { removed: 0, uploads: 0 } }));
+if (st.urStats.uploads > 0) {
+  $("leakstats-n").textContent = st.urStats.removed;
+  $("leakstats-u").textContent = st.urStats.uploads;
+  statsEl.hidden = false;
+}
+$("leakstats-reset").onclick = async (e) => {
+  e.preventDefault();
+  await chrome.runtime.sendMessage({ op: "resetStats" }).catch(() => {});
+  $("leakstats-n").textContent = "0";
+  $("leakstats-u").textContent = "0";
+  statsEl.hidden = true;
+};
 
 $("toggle").onchange = async (e) => {
   const want = e.target.checked;
@@ -59,5 +76,6 @@ if (web && (FILEISH.test(u.pathname) || /\/pdf|\.pdf/i.test(url))) {
     window.close();
   };
 }
+$("reloadbtn").onclick = () => { chrome.tabs.reload(tab.id); window.close(); };
 $("inspect-local").onclick = () => { chrome.tabs.create({ url: chrome.runtime.getURL("report/report.html") }); window.close(); };
 $("opts").onclick = (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); window.close(); };

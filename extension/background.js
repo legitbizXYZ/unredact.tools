@@ -3,7 +3,49 @@ import { getSettings, activeMatches } from "./shared/settings.js";
 
 const MENU = "unredact-inspect";
 const SCRIPT_IDS = ["ur-shim", "ur-intercept"];
-const blobs = new Map(); // token -> {b64, name, type, url}
+const BLOB_TTL_MS = 5 * 60_000;
+const BLOB_MAX = 32;
+const blobs = new Map(); // token -> {b64, name, type, url, expires}
+const STATS_KEY = "urStats"; // {removed, uploads, updatedAt} in local storage
+const BADGE_COLOR = { red: 16, green: 185, blue: 129, alpha: 255 }; // #10b981
+
+async function getStats() {
+  const s = await chrome.storage.local.get({ [STATS_KEY]: { removed: 0, uploads: 0 } });
+  return s[STATS_KEY];
+}
+function setBadge(n) {
+  if (n && n > 0) {
+    chrome.action.setBadgeText({ text: String(n) });
+    chrome.action.setBadgeColor({ color: BADGE_COLOR });
+  } else {
+    chrome.action.setBadgeText({ text: "" });
+  }
+}
+async function setStats(patch) {
+  const cur = await getStats();
+  const next = {
+    removed: cur.removed + (patch.removed || 0),
+    uploads: cur.uploads + (patch.uploads || 0),
+    updatedAt: Date.now(),
+  };
+  await chrome.storage.local.set({ [STATS_KEY]: next });
+  setBadge(next.removed);
+}
+async function restoreBadge() { setBadge((await getStats()).removed); }
+
+function pruneBlobs(now = Date.now()) {
+  for (const [k, v] of blobs) {
+    if (v.expires <= now) blobs.delete(k);
+  }
+  while (blobs.size > BLOB_MAX) {
+    const oldest = blobs.keys().next().value;
+    blobs.delete(oldest);
+  }
+}
+
+function isExtensionPage(sender) {
+  return !sender?.tab && typeof sender?.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
+}
 
 // ------------------------------------------------------------------ setup
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
@@ -15,9 +57,10 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
     });
   });
   await syncScripts();
-  if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("options/options.html?welcome=1") });
+  if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("onboard/onboard.html") });
 });
 chrome.runtime.onStartup.addListener(syncScripts);
+chrome.runtime.onStartup.addListener(restoreBadge);
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === "sync" && (c.sites || c.custom)) syncScripts();
 });
@@ -60,7 +103,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     try {
       const got = await fetchInTab(tab.id, info.frameId ?? 0, url);
       const token = crypto.randomUUID();
-      blobs.set(token, got);
+      pruneBlobs();
+      blobs.set(token, { ...got, expires: Date.now() + BLOB_TTL_MS });
       q.set("token", token);
     } catch (e) {
       q.set("error", `Couldn't read that ${url.slice(0, 4)}: URL from the page (${e.message || e}).`);
@@ -107,12 +151,38 @@ async function ensureEngine() {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target === "engine") return false; // handled by the offscreen document
   (async () => {
+    const priv = isExtensionPage(sender);
     switch (msg?.op) {
       case "ensureEngine": await ensureEngine(); return { ok: true };
-      case "takeBlob": { const b = blobs.get(msg.token); blobs.delete(msg.token); return b || { error: "expired" }; }
-      case "fetchInTab": return fetchInTab(msg.tabId, msg.frameId, msg.url);
-      case "openReport": chrome.tabs.create({ url: chrome.runtime.getURL(`report/report.html${msg.query || ""}`) }); return { ok: true };
-      case "openOptions": chrome.runtime.openOptionsPage(); return { ok: true };
+      case "stats": {
+        await setStats({ removed: Number(msg?.removed || 0), uploads: Number(msg?.uploads || 0) });
+        return { ok: true };
+      }
+      case "resetStats": {
+        await chrome.storage.local.set({ [STATS_KEY]: { removed: 0, uploads: 0, updatedAt: Date.now() } });
+        setBadge(0);
+        return { ok: true };
+      }
+      case "takeBlob": {
+        if (!priv) return { error: "forbidden" };
+        pruneBlobs();
+        const b = blobs.get(msg.token);
+        blobs.delete(msg.token);
+        if (!b) return { error: "expired" };
+        const { expires: _expires, ...rest } = b;
+        return rest;
+      }
+      case "fetchInTab":
+        if (!priv) return { error: "forbidden" };
+        return fetchInTab(msg.tabId, msg.frameId, msg.url);
+      case "openReport":
+        if (!priv) return { error: "forbidden" };
+        chrome.tabs.create({ url: chrome.runtime.getURL(`report/report.html${msg.query || ""}`) });
+        return { ok: true };
+      case "openOptions":
+        if (!priv) return { error: "forbidden" };
+        chrome.runtime.openOptionsPage();
+        return { ok: true };
       default: return { error: "unknown op" };
     }
   })().then(reply, (e) => reply({ error: String(e?.message || e) }));

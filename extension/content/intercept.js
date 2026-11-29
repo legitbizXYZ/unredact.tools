@@ -12,6 +12,13 @@
   loadCfg();
   chrome.storage.onChanged.addListener(loadCfg);
 
+  // Tell the service worker that leaks were stopped (upload blocked or cleaned) so it can
+  // update the running total and the toolbar badge.
+  const reportStats = (removed, uploads) => {
+    if (!(removed > 0)) return;
+    chrome.runtime.sendMessage({ op: "stats", removed, uploads }).catch(() => {});
+  };
+
   const relevant = (files) => files.some((f) => SUPPORTED.test(f.name) && f.size <= cfg.maxMB * 1048576);
 
   // ---------------------------------------------------------------- file picker
@@ -138,17 +145,24 @@
         const out = [...files];
         let before = 0, after = 0;
         const failed = [];
+        const MIME_EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf" };
         cleanable.forEach((tg, k) => {
           const r = results[k];
           before += tg.report.leaks;
           if (r.error) { failed.push(`${tg.f.name}: ${r.error}`); after += tg.report.leaks; return; }
           after += r.after.leaks;
-          out[tg.i] = new File([fromB64(r.b64)], tg.f.name, { type: r.mime || tg.f.type, lastModified: Date.now() });
+          const mime = r.mime || tg.f.type;
+          let name = tg.f.name;
+          if (r.mime && r.mime !== tg.f.type && MIME_EXT[r.mime]) {
+            name = name.replace(/\.[^.]+$/, "") + MIME_EXT[r.mime];
+          }
+          out[tg.i] = new File([fromB64(r.b64)], name, { type: mime, lastModified: Date.now() });
         });
         const skipped = leaky.filter((tg) => !tg.report.cleanable);
         skipped.forEach((tg) => { before += tg.report.leaks; after += tg.report.leaks; });
         release();
         finish(out);
+        if (before > after) reportStats(before - after, 1);
         const extra = [...failed, ...skipped.map((tg) => `${tg.f.name}: ${tg.report.cleanNote || "can't be cleaned here"}`)];
         t.ok(after ? `Cleaned: ${before} → ${after} leaks` : `Cleaned: ${before} → 0 leaks`,
           after ? `Uploaded the cleaned copies. Still present: ${extra.join("; ") || "see report"}` : "Uploaded the cleaned copies.", !!after);
@@ -159,7 +173,7 @@
       t.leaks(leaky, {
         clean: () => doClean().catch((e) => t.error(e, () => finish(files), () => finish(null))),
         original: () => { t.close(); release(); finish(files); },
-        cancel: () => { t.close(); release(); finish(null); },
+        cancel: () => { t.close(); release(); finish(null); reportStats(total, 1); },
       });
     } catch (e) {
       if (!finished) t.error(e, () => { t.close(); finish(files); }, () => { t.close(); finish(null); });
@@ -167,42 +181,100 @@
   }
 
   // ---------------------------------------------------------------- toast UI (closed shadow DOM)
+  // Colors and type mirror extension/shared/ui.css; kept inline because the host page's styles can't reach in.
   const CSS = `
   :host { all: initial; }
   .box { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; width: min(400px, calc(100vw - 32px));
-    background: #151518; color: #f2efe9; border: 1px solid #2a2a30; border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.45);
-    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 14px 16px; box-sizing: border-box;
-    animation: in .16s ease-out; }
-  @keyframes in { from { transform: translateY(8px); opacity: 0; } }
-  .brand { font: 600 11px ui-monospace, "SF Mono", Menlo, monospace; color: #6b6862; letter-spacing: .02em; margin-bottom: 6px; display: flex; justify-content: space-between; }
-  .brand b { color: #ff8a1f; font-weight: 600; }
-  .x { all: unset; cursor: pointer; color: #9b978f; font-size: 16px; line-height: 1; padding: 0 2px; }
-  .x:hover { color: #f2efe9; }
-  .title { font-weight: 650; font-size: 15px; margin: 0 0 4px; }
-  .warn .title { color: #ff5a4a; }
-  .good .title { color: #4ade80; }
-  .muted { color: #9b978f; font-size: 13px; }
-  .files { margin: 8px 0 2px; max-height: 210px; overflow: auto; }
-  details { border-top: 1px solid #2a2a30; padding: 6px 0; }
-  summary { cursor: pointer; font-size: 13px; list-style: none; display: flex; gap: 8px; align-items: baseline; }
+    background: #0c0c0e; color: #ededed; border: 1px solid #27272a; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4);
+    font: 13px/1.55 "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased; box-sizing: border-box; animation: in .18s ease-out; }
+  .box *, .box *::before, .box *::after { box-sizing: border-box; }
+  @keyframes in { from { transform: translateY(10px); opacity: 0; } }
+  .bar { height: 2px; background: #27272a; position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0; background: #34d399; transform-origin: left; }
+  .scanning .bar i { width: 35%; box-shadow: 0 0 10px rgba(52,211,153,.8); animation: sweep 1.1s ease-in-out infinite alternate; }
+  .warn .bar i { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,.7); }
+  .good .bar i { box-shadow: 0 0 10px rgba(52,211,153,.7); }
+  .timed .bar i { animation: drain var(--t) linear forwards; }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(285%); } }
+  @keyframes drain { to { transform: scaleX(0); } }
+  .in { padding: 12px 16px 14px; }
+  .brand { font-size: 11.5px; color: #71717a; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .brand b { color: #f4f4f5; font-weight: 500; letter-spacing: -.02em; }
+  .brand b i { color: #71717a; font-style: normal; font-weight: 400; } .brand b u { color: #34d399; text-decoration: none; }
+  .brand .tag { flex: 1; }
+  .x { all: unset; cursor: pointer; color: #71717a; font-size: 17px; line-height: 1; padding: 0 2px; }
+  .x:hover { color: #f4f4f5; } .x:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+  .title { font-weight: 600; font-size: 14px; color: #f4f4f5; margin: 0 0 3px; display: flex; align-items: center; gap: 8px; }
+  .warn .title .n { color: #f87171; }
+  .good .title { color: #34d399; }
+  .ic { flex: none; width: 18px; height: 18px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .warn .ic { background: rgba(248,113,113,.14); color: #f87171; border: 1px solid rgba(248,113,113,.45); }
+  .good .ic { background: rgba(16,185,129,.12); color: #34d399; border: 1px solid rgba(16,185,129,.45); }
+  .muted { color: #a1a1aa; font-size: 12px; }
+  .tags { color: #71717a; font-size: 11.5px; margin-bottom: 2px; }
+  .files { margin: 10px 0 0; max-height: 220px; overflow: auto; border: 1px solid #18181b; border-radius: 6px; background: #050505; }
+  .files::-webkit-scrollbar { width: 6px; } .files::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+  details { padding: 8px 10px; } details + details { border-top: 1px solid #18181b; }
+  summary { cursor: pointer; font-size: 12px; list-style: none; display: flex; gap: 8px; align-items: baseline; color: #f4f4f5; }
   summary::-webkit-details-marker { display: none; }
-  summary .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
-  ul { margin: 6px 0 2px; padding: 0; list-style: none; }
-  li { font-size: 12.5px; margin: 3px 0; display: flex; gap: 6px; }
-  li span:last-child { color: #c9c5bd; overflow-wrap: anywhere; }
-  .sev { flex: none; font: 600 10px ui-monospace, Menlo, monospace; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; height: fit-content; margin-top: 2px; }
-  .critical { background: #c4271b; color: #fff; } .high { background: rgba(255,90,74,.18); color: #ff5a4a; }
-  .medium { background: rgba(240,180,41,.16); color: #f0b429; } .low { background: rgba(79,195,217,.14); color: #4fc3d9; }
-  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-  button.b { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 8px; padding: 8px 12px; font-weight: 600; font-size: 13px; text-align: center; }
-  button.b:focus-visible { outline: 2px solid #ff8a1f; outline-offset: 2px; }
-  .primary { background: #ff8a1f; color: #111; flex: 1; } .primary:hover { background: #ff9d45; }
-  .ghost { border: 1px solid #2a2a30; color: #f2efe9; } .ghost:hover { background: #1c1c20; }
-  .link { color: #9b978f; font-size: 12px; padding: 8px 4px; } .link:hover { color: #f2efe9; }
-  .note { font-size: 12px; color: #9b978f; margin-top: 6px; }
-  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid #2a2a30; border-top-color: #ff8a1f; border-radius: 50%; animation: s .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  summary::before { content: "▸"; color: #71717a; transition: transform .15s; display: inline-block; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  summary .fn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  summary .c { color: #f87171; font-size: 11px; flex: none; }
+  ul { margin: 8px 0 2px; padding: 0; list-style: none; }
+  li { font-size: 12px; margin: 5px 0; display: grid; grid-template-columns: 54px 1fr; gap: 8px; align-items: start; }
+  li b { color: #ededed; font-weight: 600; } li .d { color: #a1a1aa; overflow-wrap: anywhere; }
+  .sev { font-weight: 600; font-size: 9.5px; line-height: 1; text-transform: uppercase; letter-spacing: .04em; padding: 3px 0; border-radius: 3px; border: 1px solid currentColor; text-align: center; margin-top: 1px; }
+  .sev.critical { background: #dc2626; border-color: #dc2626; color: #fff; } .sev.high { color: #f87171; }
+  .sev.medium { color: #fbbf24; } .sev.low { color: #38bdf8; }
+  .note { font-size: 11.5px; color: #71717a; margin-top: 6px; } .note.bad { color: #fbbf24; }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  button.b { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px; padding: 8px 12px; font-weight: 600; font-size: 12.5px; text-align: center; white-space: nowrap;
+    transition: background-color .2s, border-color .2s, box-shadow .2s, color .2s; }
+  button.b:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+  .b.primary { background: #10b981; color: #050505; border: 1px solid #34d399; flex: 1; }
+  .b.primary:hover { background: #34d399; border-color: #6ee7b7; box-shadow: 0 0 18px rgba(52,211,153,.45); }
+  .b.ghost { background: #18181b; border: 1px solid #27272a; color: #ededed; }
+  .b.ghost:hover { border-color: #34d399; color: #34d399; }
+  .b.link { color: #71717a; font-size: 12px; padding: 8px 4px; } .b.link:hover { color: #ededed; }
+  .spin { flex: none; width: 13px; height: 13px; border: 2px solid #27272a; border-top-color: #34d399; border-radius: 50%; animation: s .8s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .box, .spin { animation: none; } }
+  @media (prefers-color-scheme: light) {
+    .light { background: #f7f7f9 !important; color: #1a1a1a !important; border-color: #d4d4d8 !important; box-shadow: 0 18px 50px rgba(0,0,0,.12) !important; }
+    .light .bar { background: #d4d4d8 !important; }
+    .light .scanning .bar i { background: #10b981 !important; box-shadow: 0 0 10px rgba(16,185,129,.5) !important; }
+    .light .warn .bar i { background: #dc2626 !important; box-shadow: 0 0 10px rgba(220,38,38,.5) !important; }
+    .light .brand b { color: #111 !important; }
+    .light .brand b i { color: #666 !important; } .light .brand b u { color: #0f766e !important; }
+    .light .brand .tag { color: #666 !important; }
+    .light .x { color: #888 !important; } .light .x:hover { color: #111 !important; } .light .x:focus-visible { outline-color: #10b981 !important; }
+    .light .title { color: #111 !important; }
+    .light .warn .title .n { color: #b91c1c !important; }
+    .light .good .title { color: #0f766e !important; }
+    .light .warn .ic { background: rgba(220,38,38,.12) !important; color: #b91c1c !important; border-color: rgba(220,38,38,.45) !important; }
+    .light .good .ic { background: rgba(16,185,129,.12) !important; color: #0f766e !important; border-color: rgba(16,185,129,.45) !important; }
+    .light .muted { color: #666 !important; }
+    .light .tags { color: #888 !important; }
+    .light .files { background: #f3f3f6 !important; border-color: #d4d4d8 !important; }
+    .light details + details { border-top-color: #d4d4d8 !important; }
+    .light summary { color: #1a1a1a !important; } .light summary::before { color: #888 !important; }
+    .light .fn { color: #1a1a1a !important; } .light .c { color: #b91c1c !important; }
+    .light ul li b { color: #1a1a1a !important; } .light li .d { color: #666 !important; }
+    .light .sev.critical { background: #b91c1c !important; border-color: #b91c1c !important; color: #fff !important; }
+    .light .sev.high { color: #b91c1c !important; border-color: #b91c1c !important; }
+    .light .sev.medium { color: #b45309 !important; border-color: #b45309 !important; }
+    .light .sev.low { color: #0ea5e9 !important; border-color: #0ea5e9 !important; }
+    .light .note { color: #666 !important; } .light .note.bad { color: #b45309 !important; }
+    .light .row button.b.primary { background: #0f766e !important; color: #fff !important; border-color: #10b981 !important; }
+    .light .row button.b.primary:hover { background: #10b981 !important; box-shadow: 0 0 18px rgba(16,185,129,.35) !important; }
+    .light .row button.b.ghost { background: #fff !important; border-color: #d4d4d8 !important; color: #1a1a1a !important; }
+    .light .row button.b.ghost:hover { border-color: #0f766e !important; color: #0f766e !important; }
+    .light .row button.b.link { color: #666 !important; } .light .row button.b.link:hover { color: #111 !important; }
+    .light .spin { border-color: #d4d4d8 !important; border-top-color: #10b981 !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { .box, .spin, .bar i { animation: none !important; } .scanning .bar i { width: 100%; } }
   `;
 
   let current = null;
@@ -214,57 +286,67 @@
     const box = root.querySelector(".box");
     (document.body || document.documentElement).appendChild(host);
     let timer = null;
+    let onEsc = null;
+    const light = window.matchMedia("(prefers-color-scheme: light)");
+    const applyScheme = () => box.classList.toggle("light", light.matches);
+    light.addEventListener("change", applyScheme);
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape" && onEsc) { e.stopPropagation(); onEsc(); } });
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const head = (onClose) => {
-      box.innerHTML = `<div class="brand"><span><b>unredact</b>.tools · clean before send</span><button class="x" aria-label="Close">×</button></div>`;
-      box.querySelector(".x").onclick = onClose || api.close;
+    const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    // Every state redraws the whole card: status bar, header, then the state's body.
+    const frame = (state, onClose, body) => {
+      clearTimeout(timer);
+      const close = onClose || api.close;
+      // Esc never uploads: during a check it would mean "skip", so it only dismisses finished/blocked states.
+      onEsc = state === "scanning" ? null : close;
+      box.className = "box " + state + (light.matches ? " light" : "");
+      box.style.removeProperty("--t");
+      box.innerHTML = `<div class="bar"><i></i></div><div class="in"><div class="brand"><b><i>[</i>unredact<u>.</u>tools<i>]</i></b><span class="tag">clean before send</span><button class="x" aria-label="Close">×</button></div>${body}</div>`;
+      box.querySelector(".x").onclick = close;
     };
     const api = {
       close() { clearTimeout(timer); host.remove(); if (current === api) current = null; },
       checking(n, skip) {
-        head(skip);
-        box.className = "box";
-        box.insertAdjacentHTML("beforeend", `<div class="title"><span class="spin"></span>Checking ${n} file${n > 1 ? "s" : ""} for leaks…</div>
-          <div class="muted">Scanned on this device. Nothing is uploaded until you choose.</div>
+        frame("scanning", skip, `<div class="title"><span class="spin"></span><span class="msg">Checking ${plural(n, "file")} for leaks</span></div>
+          <div class="muted">Read on this device. Nothing is uploaded until you choose.</div>
           <div class="row"><button class="b link" data-a="skip">Skip check and upload</button></div>`);
         box.querySelector('[data-a="skip"]').onclick = skip;
       },
       working(msg) {
+        box.className = "box scanning";
         box.querySelector(".row")?.remove();
         const t = box.querySelector(".title");
-        if (t) t.innerHTML = `<span class="spin"></span>${esc(msg)}`;
+        if (t) t.innerHTML = `<span class="spin"></span><span class="msg">${esc(msg)}</span>`;
       },
       ok(title, note, warn = false) {
-        head();
-        box.className = "box " + (warn ? "warn" : "good");
-        box.insertAdjacentHTML("beforeend", `<div class="title">${warn ? "⚠️" : "✓"} ${esc(title)}</div><div class="muted">${esc(note)}</div>`);
-        timer = setTimeout(api.close, warn ? 9000 : 3500);
+        const ms = warn ? 9000 : 3500;
+        frame(`${warn ? "warn" : "good"} timed`, null, `<div class="title"><span class="ic">${warn ? "!" : "✓"}</span>${esc(title)}</div><div class="muted">${esc(note)}</div>`);
+        box.style.setProperty("--t", ms + "ms");
+        timer = setTimeout(api.close, ms);
       },
       error(e, original, cancel) {
-        head(cancel);
-        box.className = "box warn";
-        box.insertAdjacentHTML("beforeend", `<div class="title">Couldn't check this upload</div><div class="muted">${esc(e?.message || e)}</div>
+        frame("warn", cancel, `<div class="title"><span class="ic">!</span>Couldn't check this upload</div><div class="muted">${esc(e?.message || e)}</div>
           <div class="row"><button class="b ghost" data-a="o">Upload original</button><button class="b link" data-a="c">Cancel upload</button></div>`);
         box.querySelector('[data-a="o"]').onclick = () => { api.close(); original(); };
         box.querySelector('[data-a="c"]').onclick = () => { api.close(); cancel(); };
       },
       leaks(leaky, act) {
-        head(act.cancel);
-        box.className = "box warn";
+        const order = ["critical", "high", "medium", "low"];
         const total = leaky.reduce((a, t) => a + t.report.leaks, 0);
         const tags = [...new Set(leaky.flatMap((t) => t.report.tags))];
-        const shown = tags.slice(0, 3).join(", ") + (tags.length > 3 ? ` +${tags.length - 3}` : "");
+        const shown = tags.slice(0, 4).join(", ") + (tags.length > 4 ? ` +${tags.length - 4} more` : "");
         const files = leaky.map((t) => {
-          const items = t.report.findings.filter((f) => ["critical", "high", "medium", "low"].indexOf(f.severity) <= ["critical", "high", "medium", "low"].indexOf(cfg.minSeverity)).slice(0, 8);
-          return `<details${leaky.length === 1 ? " open" : ""}><summary><span class="n">${esc(t.f.name)}</span><span class="muted">${t.report.leaks} leak${t.report.leaks > 1 ? "s" : ""}</span></summary>
-            <ul>${items.map((f) => `<li><span class="sev ${f.severity}">${f.severity === "critical" ? "crit" : f.severity}</span><span><b>${esc(f.title)}</b>${f.detail ? " · " + esc(f.detail.replace(/ → https?:\S+/, "").slice(0, 140)) : ""}</span></li>`).join("")}</ul>
-            ${t.report.cleanNote ? `<div class="note">${t.report.cleanable ? "Clean: " : "⚠ "}${esc(t.report.cleanNote)}</div>` : ""}</details>`;
+          const items = t.report.findings.filter((f) => order.indexOf(f.severity) <= order.indexOf(cfg.minSeverity)).slice(0, 8);
+          const note = t.report.cleanNote ? `<div class="note${t.report.cleanable ? "" : " bad"}">${t.report.cleanable ? "Clean: " : "Can't clean: "}${esc(t.report.cleanNote)}</div>` : "";
+          return `<details${leaky.length === 1 ? " open" : ""}><summary><span class="fn">${esc(t.f.name)}</span><span class="c">${plural(t.report.leaks, "leak")}</span></summary>
+            <ul>${items.map((f) => `<li><span class="sev ${f.severity}">${f.severity === "critical" ? "crit" : f.severity === "medium" ? "med" : f.severity}</span><span><b>${esc(f.title)}</b>${f.detail ? `<span class="d"> ${esc(f.detail.replace(/ → https?:\S+/, "").slice(0, 140))}</span>` : ""}</span></li>`).join("")}</ul>${note}</details>`;
         }).join("");
         const anyCleanable = leaky.some((t) => t.report.cleanable);
-        box.insertAdjacentHTML("beforeend", `<div class="title">⚠️ ${total} leak${total > 1 ? "s" : ""} found (${esc(shown)})</div>
+        frame("warn", act.cancel, `<div class="title"><span class="ic">!</span><span><span class="n">${plural(total, "leak")}</span> found before upload</span></div>
+          <div class="tags">${esc(shown)}</div>
           <div class="files">${files}</div>
-          <div class="row">${anyCleanable ? `<button class="b primary" data-a="clean">Clean &amp; Upload</button>` : ""}
-          <button class="b ghost" data-a="orig">Upload Original</button><button class="b link" data-a="cancel">Cancel</button></div>`);
+          <div class="row">${anyCleanable ? `<button class="b primary" data-a="clean">Clean and upload</button>` : ""}
+          <button class="b ghost" data-a="orig">Upload original</button><button class="b link" data-a="cancel" title="Esc">Cancel</button></div>`);
         box.querySelector('[data-a="clean"]')?.addEventListener("click", act.clean);
         box.querySelector('[data-a="orig"]').onclick = act.original;
         box.querySelector('[data-a="cancel"]').onclick = act.cancel;

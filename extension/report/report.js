@@ -95,9 +95,25 @@ function findingHtml(f) {
     ${f.detail ? `<div class="d">${detail}</div>` : ""}${f.source ? `<div class="s">${esc(f.source)}</div>` : ""}</div>`;
 }
 
+let artifactUrls = [];
+
 function render(file, r) {
+  artifactUrls.forEach((u) => URL.revokeObjectURL(u));
+  artifactUrls = [];
   $("fname").textContent = file.name;
-  const src = file.source ? ` · <a href="${esc(file.source)}" target="_blank" rel="noreferrer">${esc(new URL(file.source).hostname || "source")}</a>` : " · local file";
+  let src = " · local file";
+  if (file.source) {
+    try {
+      const u = new URL(file.source);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        src = ` · <a href="${esc(u.href)}" target="_blank" rel="noreferrer">${esc(u.hostname || "source")}</a>`;
+      } else {
+        src = ` · ${esc(u.protocol.replace(/:$/, ""))} source`;
+      }
+    } catch {
+      src = " · source";
+    }
+  }
   $("fmeta").innerHTML = `${esc(r.filetype || r.kind || "unknown type")} · ${fmtBytes(file.bytes.length)}${r.pages ? ` · ${r.pages} page${r.pages > 1 ? "s" : ""}` : ""}${src}`;
   const c = r.counts();
   $("counts").innerHTML = ["critical", "high", "medium", "low"].filter((s) => c[s]).map((s) => `<span class="sev ${s}">${c[s]} ${s}</span>`).join("");
@@ -110,11 +126,13 @@ function render(file, r) {
   } else if (leaks.length) {
     const tags = [...new Set(leaks.map((f) => f.tag))];
     v.className = "verdict bad";
-    v.innerHTML = `⚠️ ${leaks.length} leak${leaks.length > 1 ? "s" : ""} found<small>${esc(tags.slice(0, 6).join(" · "))}${tags.length > 6 ? ` · +${tags.length - 6} more` : ""}</small>`;
+    v.innerHTML = `<span class="n">${leaks.length}</span>leak${leaks.length > 1 ? "s" : ""} found<small>${esc(tags.slice(0, 6).join(" · "))}${tags.length > 6 ? ` · +${tags.length - 6} more` : ""}</small>`;
   } else {
     v.className = "verdict ok";
-    v.innerHTML = `✓ No leaks found<small>${r.findings.length ? "Only low-risk details (listed below)." : "Nothing identifying in the metadata or hidden layers."} Visual content (faces, text in the picture) isn't checked here; use a deep scan for that.</small>`;
+    v.innerHTML = `<span class="n">0</span>leaks found<small>${r.findings.length ? "Only low-risk details (listed below)." : "Nothing identifying in the metadata or hidden layers."} Visual content (faces, text in the picture) isn't checked here; use a deep scan for that.</small>`;
   }
+  // one segment per finding, worst first: the file's exposure at a glance
+  $("sevbar").innerHTML = r.kind ? r.sorted().map((f) => `<i class="${f.severity}" style="flex:${{ critical: 4, high: 3, medium: 2, low: 1.4, info: 1 }[f.severity] || 1}"></i>`).join("") : "";
   if (r.errors.length) v.insertAdjacentHTML("beforeend", `<small>Partial scan: ${esc(r.errors.join("; "))}</small>`);
 
   $("clean").hidden = !r.cleanable || !r.findings.length;
@@ -133,6 +151,7 @@ function render(file, r) {
   $("artifacts").innerHTML = "";
   for (const a of arts) {
     const url = URL.createObjectURL(new Blob([a.data], { type: a.mime }));
+    artifactUrls.push(url);
     const img = a.mime.startsWith("image/") ? `<img src="${url}" alt="">` : "";
     $("artifacts").insertAdjacentHTML("beforeend", `<div class="art">${img}<div><div>${esc(a.note || a.name)}</div><a href="${url}" download="${esc(a.name)}">Save ${esc(a.name)}</a> <span class="muted">${fmtBytes(a.data.length)}</span></div></div>`);
   }
@@ -163,6 +182,22 @@ $("clean").onclick = async () => {
       ${res.note === "flattened" ? "Pages were flattened to images so covered text is really gone." : ""}
       ${after.length ? `<br>Still present: ${after.map((f) => esc(f.title)).join(", ")}. ${esc(current.report.cleanNote)}` : ""}`;
     show("cleanres");
+
+    // Before/after: facts that were in the original and are gone from the clean copy.
+    const removed = [];
+    for (const [bucket, vals] of Object.entries(current.report.facts)) {
+      const kept = res.after.facts[bucket] || [];
+      for (const v of vals) if (!kept.includes(v)) removed.push([bucket, v]);
+    }
+    if (removed.length) {
+      $("removed-list").innerHTML = removed.map(([bucket, v]) => {
+        const n = Math.max(2, v.length);
+        return `<div class="removed-pair"><div class="lbl">${esc(FACT_LABELS[bucket] || bucket)}</div><span class="old">${esc(v)}</span><span class="bar" style="width:${n * 0.62}ch"></span><span class="new">removed</span></div>`;
+      }).join("");
+      show("beforeafter");
+    } else {
+      show("beforeafter", false);
+    }
   } catch (e) {
     $("cleanres").innerHTML = `<b class="bad">Couldn't clean:</b> ${esc(e.message || e)}`;
     show("cleanres");

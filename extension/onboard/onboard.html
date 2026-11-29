@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to unredact.tools</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="../report/report.css">
+<script type="module" src="onboard.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://unredact.tools" target="_blank" rel="noreferrer"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+</header>
+<main>
+
+<section id="step1" class="step">
+  <h1>Welcome to unredact.tools</h1>
+  <p class="lede">Photos, PDFs and Office files carry more than you think: GPS coordinates, owner names, device serials, text under black boxes, deleted revisions. unredact.tools scans them on this device <b>before they're uploaded anywhere</b>, and lets you send a cleaned copy instead.</p>
+  <div class="welcome"><b>Private by design.</b> Everything is scanned and cleaned inside this browser. No file is sent to unredact.tools or to anyone else.</div>
+  <div class="row" style="margin-top:22px"><button class="btn" id="next1">Next</button></div>
+</section>
+
+<section id="step2" class="step" hidden>
+  <h1>Where it works</h1>
+  <p class="lede">Turn on the sites you upload to — Gmail, Outlook, Slack, Discord, X, Reddit, LinkedIn, Drive, Dropbox and more. File pickers and drag-and-drop uploads there are held for a moment, scanned, and cleaned with your OK.</p>
+  <div class="list" style="max-width:520px">
+    <div class="item"><div class="lbl">Gmail, Outlook, Drive <div class="sub">Google and Microsoft mail, docs and drive</div></div></div>
+    <div class="item"><div class="lbl">Slack, Discord, Telegram, WhatsApp <div class="sub">Team chat and messaging</div></div></div>
+    <div class="item"><div class="lbl">X, Reddit, Facebook, LinkedIn <div class="sub">Social and professional networks</div></div></div>
+    <div class="item"><div class="lbl">Dropbox, OneDrive, Box, Proton <div class="sub">File storage and secure mail</div></div></div>
+    <div class="item"><div class="lbl">Any other site <div class="sub">Add a custom host pattern in Settings and allow it when Chrome asks</div></div></div>
+  </div>
+  <p class="muted" style="margin-top:10px">Pages that are already open need a reload after you allow them. Right-click any image, PDF or download link and choose <b>Inspect with unredact.tools</b> to audit a file without uploading.</p>
+  <div class="row" style="margin-top:22px"><button class="btn ghost" id="settings2">Open Settings</button><button class="btn" id="next2">Next</button></div>
+</section>
+
+<section id="step3" class="step" hidden>
+  <h1>Live demo</h1>
+  <p class="lede">Here's vacation.jpg — a photo straight off a phone. Watch what it gives away, then download a cleaned copy.</p>
+  <div class="zone" style="max-width:520px; min-height: 260px; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; padding: 16px;">
+    <img id="demo-thumb" src="vacation.jpg" alt="vacation.jpg" style="width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line-subtle);flex:none;margin-right:14px;">
+    <div><div class="fname" style="font:600 13px var(--mono);color:var(--text-strong)">vacation.jpg</div><div id="demo-src" class="muted" style="font-size:12px">iPhone 15 Pro · 500×500</div></div>
+  </div>
+  <div id="demo-scan" class="loading" style="margin-top:12px; display:none;"><span class="spin"></span><span id="demo-msg">Scanning for leaks…</span></div>
+  <div id="demo-result" hidden style="margin-top:14px">
+    <div id="demo-verdict" class="verdict" style="padding:16px 18px; font-size:20px"></div>
+    <div id="demo-findings" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="demo-clean">Download clean copy</button><button class="btn link" id="demo-skip">I'll try it later</button></div>
+  </div>
+  <div id="demo-after" hidden style="margin-top:14px">
+    <div class="beforeafter" style="margin:0">
+      <h2>Removed from the clean copy</h2>
+      <div id="demo-removed"></div>
+    </div>
+    <p class="muted" style="margin-top:8px">The cleaned copy downloads automatically — GPS, the artist name and device details are gone.</p>
+  </div>
+  <div class="row" id="demo-nextrow" hidden style="margin-top:18px"><button class="btn" id="next3">Next</button></div>
+</section>
+
+<section id="step4" class="step" hidden>
+  <h1>You're all set</h1>
+  <p class="lede">unredact.tools is ready. The toolbar badge shows how many leaks you've stopped, and the popup shows the running total. Open Settings to switch sites on or off, or run the deep scan on any report for visual checks (faces, printer dots, OCR).</p>
+  <div class="row" style="margin-top:22px"><button class="btn" id="finish">Open Settings</button></div>
+</section>
+
+</main>
+</body>
+</html>
