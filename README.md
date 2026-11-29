@@ -4,7 +4,7 @@
 
 ### See what your files give away before someone else does. Then scrub it.
 
-[![tests](https://github.com/NPCmillionaire/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/NPCmillionaire/unredact.tools/actions/workflows/tests.yml)
+[![tests](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![local-first](https://img.shields.io/badge/runs-100%25%20local-2ea44f)
 ![formats](https://img.shields.io/badge/formats-images%20%20PDF%20%20office%20%20media%20%20text-6f42c1)
@@ -46,7 +46,7 @@ Good tools exist (ExifTool, mat2, Dangerzone), but each one does a single job, a
 **One line** (macOS and Linux: Homebrew, apt, dnf, pacman, zypper, apk):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/NPCmillionaire/unredact.tools/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/legitbizXYZ/unredact.tools/main/install.sh | bash
 ```
 
 The installer finds Python 3.10+, installs `tesseract` and `ffmpeg` (it asks first), and puts everything in its own virtualenv under `~/.local/share/unredact.tools`. Nothing touches your system Python. It links `unredact.tools`, `unredact` and `unredact-file` into `~/.local/bin`, then checks which features are working.
@@ -62,7 +62,7 @@ Re-running it updates to the latest version. The installer is tested on clean Ub
 **From source:**
 
 ```bash
-git clone https://github.com/NPCmillionaire/unredact.tools
+git clone https://github.com/legitbizXYZ/unredact.tools
 cd unredact.tools
 pip install -e ".[all]"         # or just `pip install -e .` for metadata-only
 brew install tesseract ffmpeg   # apt install tesseract-ocr ffmpeg on Linux
@@ -71,7 +71,7 @@ brew install tesseract ffmpeg   # apt install tesseract-ocr ffmpeg on Linux
 This installs three equivalent commands: **`unredact.tools`**, the short **`unredact`**, and the legacy `unredact-file`.
 
 ## 🌐 Chrome Extension
-[](https://github.com/research-legitbiz/unredact.tools#%EF%B8%8F-supported-formats)
+[](https://github.com/legitbizXYZ/unredact.tools#%EF%B8%8F-supported-formats)
 
 Run local-first OPSEC checks directly inside your browser. The companion extension brings `unredact.tools` to your web workflow—inspecting downloads, shared attachments, and web uploads before they leave your device.
 

@@ -17,7 +17,11 @@ geo = ["geonamescache>=2.0"]
 all = ["unredact-tools[heic,vision,geo]"]
 
 [project.urls]
-Homepage = "https://github.com/NPCmillionaire/unredact.tools"
+Homepage = "https://unredact.tools"
+Guides = "https://unredact.tools/guides"
+Source = "https://github.com/legitbizXYZ/unredact.tools"
+Issues = "https://github.com/legitbizXYZ/unredact.tools/issues"
+Developer = "https://legitbiz.xyz"
 
 [project.scripts]
 "unredact.tools" = "unredact_tools.cli:main"
