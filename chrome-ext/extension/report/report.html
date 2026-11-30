@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspect · unredact.tools</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="report.css">
+<script type="module" src="report.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://unredact.tools" target="_blank" rel="noreferrer"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+  <nav><a href="#" id="pick">Inspect another file</a><a href="../options/options.html">Settings</a></nav>
+</header>
+<main>
+  <section id="drop" class="drop" hidden>
+    <h1>What does this file <span class="hl">give away</span>?</h1>
+    <p class="lede">GPS coordinates, device serials, author names, black boxes that hide nothing, deleted tracked changes. Drop a file to see what it leaks, then save a copy with it removed.</p>
+    <label class="zone" id="zone" tabindex="0">
+      <input type="file" id="file" hidden>
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M12 6h17l9 9v27H12z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 6v9h9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><rect x="17" y="24" width="16" height="4" fill="currentColor"/><rect x="17" y="32" width="10" height="4" fill="currentColor"/></svg>
+      <strong>Drop a file here or click to choose</strong><span>JPEG · PNG · WebP · HEIC · PDF · DOCX · XLSX · PPTX · MP4 · MOV · text</span>
+    </label>
+    <div class="privacy"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Read inside this browser by the extension. The file isn't uploaded to unredact.tools or anywhere else.</span></div>
+  </section>
+
+  <section id="loading" class="loading" hidden><span class="spin"></span><span id="loadmsg">Fetching file…</span></section>
+  <section id="err" class="err" hidden></section>
+
+  <section id="result" hidden>
+   <div class="summary">
+    <div class="file">
+      <div>
+        <div class="fname" id="fname"></div>
+        <div class="fmeta" id="fmeta"></div>
+      </div>
+      <div class="counts" id="counts"></div>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+    <div class="sevbar" id="sevbar" aria-hidden="true"></div>
+
+    <div class="actions" id="actions">
+      <button class="btn primary" id="clean">Download clean copy</button>
+      <button class="btn ghost" id="orig">Download original</button>
+      <button class="btn ghost" id="deep" hidden>Deep scan with local app</button>
+    </div>
+    <div class="cleanres" id="cleanres" hidden></div>
+    <div class="beforeafter" id="beforeafter" hidden>
+      <h2>Removed from the clean copy</h2>
+      <p class="muted" style="margin:0 0 8px">Values that were in the original and are gone from the downloaded copy.</p>
+      <div id="removed-list"></div>
+    </div>
+   </div>
+
+    <h2 id="gives-h">What this file gives away</h2>
+    <table class="facts" id="facts"></table>
+
+    <h2>Findings</h2>
+    <div id="findings"></div>
+
+    <div id="artifacts-wrap" hidden>
+      <h2>Recovered from inside the file</h2>
+      <div id="artifacts" class="artifacts"></div>
+    </div>
+
+    <div id="deep-wrap" hidden>
+      <h2>Local deep scan</h2>
+      <p class="muted" id="deep-note"></p>
+      <div id="deepfindings"></div>
+    </div>
+
+    <p class="foot">Checked in your browser by the unredact.tools extension. The file was not uploaded anywhere.</p>
+  </section>
+</main>
+</body>
+</html>

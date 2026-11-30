@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · unredact.tools</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<style>
+  .top { display: flex; justify-content: space-between; align-items: center; max-width: 760px; margin: 0 auto; padding: 20px; border-bottom: 1px solid var(--line-subtle); }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 20px 64px; }
+  h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.12; letter-spacing: -.03em; margin: 32px 0 10px; font-weight: 600; color: var(--text-strong); }
+  h2 { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent); margin: 36px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  h2 .cnt { color: var(--dim); letter-spacing: .02em; text-transform: none; font-weight: 400; }
+  .lede { color: var(--muted); margin: 0; font-size: 13.5px; max-width: 620px; }
+  .welcome { border: 1px solid var(--accent-border); background: var(--accent-bg); border-radius: var(--r); padding: 16px 18px; margin-top: 22px; font-size: 13px; color: var(--muted); box-shadow: 0 0 24px rgba(16, 185, 129, .08); }
+  .welcome b { color: var(--text-strong); }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line-subtle); font-size: 13px; color: var(--text-strong); transition: background-color .2s; }
+  .item:first-child { border-top: 0; }
+  .item .lbl { flex: 1; min-width: 0; }
+  .item .sub { color: var(--dim); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item:has(input[type=checkbox]:checked) .lbl { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .grid .item { border-top: 1px solid var(--line-subtle); border-right: 1px solid var(--line-subtle); }
+  .grid .item:has(input:checked) { background: var(--accent-bg); }
+  select, input[type=text], input[type=number] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font: 12.5px var(--mono); }
+  select:focus, input[type=text]:focus, input[type=number]:focus { border-color: var(--accent); outline: none; }
+  input[type=text] { flex: 1; min-width: 0; }
+  input[type=number] { width: 72px; }
+  .add { display: flex; gap: 8px; margin-top: 10px; }
+  .rm { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 18px; line-height: 1; }
+  .rm:hover { color: var(--high); }
+  .saved { color: var(--ok); font-size: 12px; opacity: 0; transition: opacity .2s; }
+  .saved::before { content: "✓ "; }
+  .saved.on { opacity: 1; }
+  .foot { color: var(--dim); font-size: 12px; margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line-subtle); line-height: 1.7; }
+  .foot a { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .saved, .item { transition: none; } }
+</style>
+<script type="module" src="options.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://unredact.tools" target="_blank" rel="noopener"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+  <span class="saved" id="saved" role="status">Saved</span>
+</header>
+<main>
+  <h1>Settings</h1>
+  <p class="lede">Files are checked and cleaned on this device. Nothing is sent to unredact.tools or anyone else.</p>
+  <div class="welcome" id="welcome" hidden>
+    <b>One more step.</b> Chrome asks before an extension can see a site. Allow the sites below and uploads there are checked before they're sent, or switch them on one at a time.
+    <div style="margin:10px 0"><button class="btn" id="grantall" type="button">Allow all listed sites</button></div>
+    Pages that were already open need a reload. Right-click any image, PDF or download link and choose <b>Inspect with unredact.tools</b> to audit files you find online.
+  </div>
+
+  <h2>Clean before send <span class="cnt" id="oncount"></span></h2>
+  <div class="list grid" id="sites"></div>
+
+  <h2>Other sites</h2>
+  <div class="list" id="custom"></div>
+  <form class="add" id="addform">
+    <input type="text" id="newsite" placeholder="https://example.com/*" aria-label="Site pattern" required>
+    <button class="btn ghost" type="submit">Add site</button>
+  </form>
+
+  <h2>Behavior</h2>
+  <div class="list">
+    <div class="item"><div class="lbl">Warn about<div class="sub">lowest severity that counts as a leak</div></div>
+      <select id="minSeverity"><option value="critical">critical only</option><option value="high">high and up</option><option value="medium">medium and up</option><option value="low">everything</option></select></div>
+    <div class="item"><div class="lbl">Clean automatically<div class="sub">skip the prompt and always upload the cleaned copy</div></div>
+      <label class="switch"><input type="checkbox" id="autoClean" aria-label="Clean automatically"><span></span></label></div>
+    <div class="item"><div class="lbl">Hide the "no leaks" confirmation</div>
+      <label class="switch"><input type="checkbox" id="quietWhenClean" aria-label="Hide no-leaks confirmation"><span></span></label></div>
+    <div class="item"><div class="lbl">Skip files larger than<div class="sub">bigger uploads go through unchecked</div></div>
+      <span><input type="number" id="maxMB" min="1" max="45"> MB</span></div>
+    <div class="item"><div class="lbl">Local deep scan<div class="sub">address of <code>unredact.tools web</code> on this machine; leave empty to disable</div></div>
+      <span><input type="text" id="deepScanUrl" style="max-width:220px"> <button class="btn ghost" id="deepallow" type="button" hidden>Allow</button></span></div>
+  </div>
+
+  <p class="foot">The extension reads PDFs, photos and Office files in the browser. Visual checks (faces, plates, text in screenshots, printer dots) need the full tool: <code>pip install unredact-tools[all]</code>, then <code>unredact.tools web</code>, and use “Deep scan” on a report. <a href="https://unredact.tools/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+</main>
+</body>
+</html>
