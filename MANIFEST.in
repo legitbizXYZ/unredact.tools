@@ -1,0 +1,5 @@
+# The PyPI source package ships the Python tool only. setuptools-scm would
+# otherwise add every tracked file, including the 5 MB Chrome extension.
+prune chrome-ext
+prune docs
+prune .github

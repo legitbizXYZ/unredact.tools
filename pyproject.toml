@@ -1,12 +1,42 @@
 [build-system]
-requires = ["setuptools>=68", "setuptools-scm>=8"]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "unredact-tools"
 dynamic = ["version"]
-description = "See what metadata and hidden content your files leak, then scrub them."
+description = "Find the GPS, device serials, names and failed redactions your files leak, then scrub them. Runs locally."
+readme = {file = "PYPI.md", content-type = "text/markdown"}
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "unredact_tools/models/LICENSE-*"]
+authors = [{name = "legit{biz} —research", email = "research@legitbiz.xyz"}]
+keywords = [
+  "metadata", "exif", "gps", "privacy", "opsec", "redaction", "pdf", "sanitize",
+  "scrub", "osint", "forensics", "anti-forensics", "docx", "heic", "ocr",
+  "geolocation", "prnu", "camera-fingerprint", "printer-tracking-dots", "cli",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: Legal Industry",
+  "Natural Language :: English",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Office/Business",
+  "Topic :: Security",
+  "Topic :: Utilities",
+]
 dependencies = ["pillow>=10.3", "pymupdf>=1.24", "pikepdf>=8", "lxml>=5"]
 
 [project.optional-dependencies]
@@ -21,6 +51,8 @@ Homepage = "https://unredact.tools"
 Guides = "https://unredact.tools/guides"
 Source = "https://github.com/legitbizXYZ/unredact.tools"
 Issues = "https://github.com/legitbizXYZ/unredact.tools/issues"
+Changelog = "https://github.com/legitbizXYZ/unredact.tools/releases"
+"Chrome Extension" = "https://chromewebstore.google.com/detail/ipjgdfniodlnhmnbbgcepnkckhddengj"
 Developer = "https://legitbiz.xyz"
 
 [project.scripts]
