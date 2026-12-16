@@ -5,6 +5,8 @@
 ### See what your files give away before someone else does. Then scrub it.
 
 [![tests](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/unredact-tools?color=10b981&labelColor=050505&logo=pypi&logoColor=10b981)](https://pypi.org/project/unredact-tools/)
+[![AUR](https://img.shields.io/aur/version/unredact-tools?color=10b981&labelColor=050505)](https://aur.archlinux.org/packages/unredact-tools)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![local-first](https://img.shields.io/badge/runs-100%25%20local-2ea44f)
 ![formats](https://img.shields.io/badge/formats-images%20%20PDF%20%20office%20%20media%20%20text-6f42c1)
@@ -42,6 +44,21 @@ Good tools exist (ExifTool, mat2, Dangerzone), but each one does a single job, a
 ---
 
 ## 📦 Install
+
+**Package managers (Homebrew, PyPI, Arch Linux AUR):**
+
+```bash
+# Homebrew (macOS / Linux — auto-installs tesseract & ffmpeg)
+brew install legitbizXYZ/tap/unredact-tools
+
+# PyPI (pip / uv)
+pip install unredact-tools            # CLI (metadata, PDFs, Office, text)
+pip install "unredact-tools[all]"     # + HEIC, OCR/vision, web UI, geo
+uv tool install unredact-tools
+
+# Arch Linux (AUR)
+yay -S unredact-tools
+```
 
 **One line** (macOS and Linux: Homebrew, apt, dnf, pacman, zypper, apk):
 
@@ -146,3 +163,16 @@ Sanitizing removes or neutralizes all detected risks while preserving visual app
 ## 📜 License
 
 MIT License. See [LICENSE](LICENSE) for details.
+
+---
+
+## More from [`legit{biz} —research`](https://research.legitbiz.xyz)
+
+| Tool | What it does | Install |
+|---|---|---|
+| **[doxxx](https://github.com/legitbizXYZ/doxxx)** | Local-first username, email & phone OSINT CLI + MCP server (3,158 modules, 5-hop pivots) | `uv tool install doxxx` · `brew install legitbizXYZ/tap/doxxx` · `yay -S doxxx` |
+| **[govint](https://github.com/legitbizXYZ/govint)** | Public-records OSINT across 20 US databases into one entity graph & sourced dossier | `uv tool install govint` · `brew install legitbizXYZ/tap/govint` · `yay -S govint` |
+| **[keyhound](https://github.com/legitbizXYZ/keyhound)** | Parallel Rust TUI & scanner for secrets, PII & cards across trees, git, archives & mail | `cargo install --git https://github.com/legitbizXYZ/keyhound` · `yay -S keyhound` · `pacman -S keyhound` |
+| **[bettertui](https://github.com/legitbizXYZ/bettertui)** | Textual TUI & local web dashboard driving `bettercap` over its REST/WebSocket API | `uv tool install bettercaptui` · `brew install legitbizXYZ/tap/bettertui` · `yay -S bettertui` |
+| **[amass-wizard](https://github.com/legitbizXYZ/amass-wizard)** | Interactive OWASP Amass v5 configurator with key import & parallel 22-API validation | `brew install legitbizXYZ/tap/amass-wizard` · `yay -S amass-wizard` |
+| **[hydra-onion](https://github.com/legitbizXYZ/hydra-onion)** | Hardened loopback-only Tor v3 onion service wrapper with x25519 client auth | `git clone https://github.com/legitbizXYZ/hydra-onion` |
