@@ -37,6 +37,7 @@ import shutil
 import smtplib
 import tempfile
 import time
+import urllib.parse
 from email.message import EmailMessage
 from importlib import resources
 
@@ -71,6 +72,7 @@ ARTIFACT_CAP = 25 * 1024 * 1024  # inline recovered artifacts up to this total s
 STATIC = resources.files(__package__) / "static"
 GUIDE_DIR = resources.files(__package__) / "guides"
 SITE = "https://unredact.tools"  # canonical origin for the sitemap and link tags
+SITE_HOST = (urllib.parse.urlparse(SITE).hostname or "unredact.tools").lower()
 API_ORIGIN = os.environ.get("UNREDACT_API_ORIGIN", "").strip().rstrip("/")
 API_HOST = API_ORIGIN.split("://", 1)[-1] if API_ORIGIN else ""
 ROOT_ICONS = {"/favicon.ico": "favicon.ico", "/apple-touch-icon.png": "apple-touch-icon.png"}
@@ -183,25 +185,28 @@ if CORS:
 @app.middleware("http")
 async def headers(request: Request, call_next):
     host = request.headers.get("host", "")
+    host_only = host.split(":", 1)[0].lower()
     query = f"?{request.url.query}" if request.url.query else ""
-    if host.startswith("www."):  # one canonical host for search engines
-        resp = RedirectResponse(f"https://{host[4:]}{request.url.path}{query}", status_code=301)
+    if host_only == f"www.{SITE_HOST}":  # one canonical host for search engines
+        resp = RedirectResponse(f"{SITE}{request.url.path}{query}", status_code=301)
     elif API_HOST and host == API_HOST and not request.url.path.startswith("/api/"):
         resp = RedirectResponse(f"{SITE}{request.url.path}{query}", status_code=301)  # pages live on SITE
     else:
         resp = await call_next(request)
     # pages and assets carry no user data, so browsers and a CDN may cache them briefly
-    # (short enough that a deploy shows up within minutes); API responses are never stored
+    # (short enough that a deploy shows up within minutes), then serve the stale copy while one
+    # refetch runs in the background, so no visitor waits on the slow origin; API is never stored
     cacheable = request.method == "GET" and not request.url.path.startswith("/api/")
-    resp.headers["Cache-Control"] = "public, max-age=600" if cacheable else "no-store"
+    resp.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300" if cacheable else "no-store"
     resp.headers["Strict-Transport-Security"] = "max-age=31536000"  # ignored over plain http
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    api_src = f" {API_ORIGIN}" if API_ORIGIN else ""
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
-        f"connect-src 'self'{' ' + API_ORIGIN if API_ORIGIN else ''}; object-src 'none'; "
+        f"connect-src 'self'{api_src}; form-action 'self'{api_src}; object-src 'none'; "
         "base-uri 'none'; frame-ancestors 'none'")
     return resp
 
@@ -411,7 +416,8 @@ async def api_sanitize(
                      if f.severity != "info" and f.category != "structure"]
         hints = sorted({opt for f in remaining for key, opt in HINTS.items() if key in f.title})
         name = os.path.basename(out)
-        data = open(out, "rb").read()
+        with open(out, "rb") as fh:
+            data = fh.read()
         return {
             "filename": name,
             "mime": mimetypes.guess_type(name)[0] or "application/octet-stream",
@@ -453,6 +459,11 @@ def contact():
     return FileResponse(str(STATIC / "contact.html"))
 
 
+@app.get("/extension")
+def extension():
+    return FileResponse(str(STATIC / "extension.html"))
+
+
 @app.get("/privacy")
 def privacy():
     return FileResponse(str(STATIC / "privacy.html"))
@@ -465,7 +476,7 @@ def sites():
 
 TOPICS = {"general": "Question", "leak": "Missed leak", "security": "Security issue",
           "bug": "Bug", "other": "Other"}
-EMAIL_RE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}")
+EMAIL_RE = re.compile(r"[^@\s,;<>()\[\]\"\\]{1,64}@[^@\s,;<>()\[\]\"\\]{1,190}\.[^@\s,;<>()\[\]\"\\]{2,}")
 _recent: dict[str, list[float]] = {}  # in memory only, pruned after an hour
 
 
@@ -513,7 +524,7 @@ async def contact_send(request: Request, name: str = Form(""), email: str = Form
         return back("error=busy")
 
     name = _one_line(name, 100)
-    host = request.url.hostname or "localhost"
+    host = SITE_HOST
     msg = EmailMessage()
     msg["From"] = CONTACT_FROM or f"noreply@{host}"
     msg["To"] = CONTACT_TO
@@ -571,7 +582,7 @@ def pgp_key():
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
     agents = "".join(f"User-agent: {a}\n" for a in CRAWLERS)
-    return f"{agents}Allow: /\nDisallow: /api/\n\nSitemap: {SITE}/sitemap.xml\n"
+    return f"{agents}Allow: /\nDisallow: /api/\nDisallow: /cdn-cgi/\n\nSitemap: {SITE}/sitemap.xml\n"
 
 
 @app.get("/llms.txt", response_class=PlainTextResponse)
@@ -594,15 +605,17 @@ def llms_txt():  # a plain summary for AI assistants and their crawlers (llmstxt
         "(https://legitbiz.xyz).\n\n"
         "## Main pages\n\n"
         f"- [Scanner]({SITE}/): drop a file, see what it gives away, download a clean copy\n"
+        f"- [Chrome extension]({SITE}/extension): checks files before you upload them, in the browser\n"
         f"- [About]({SITE}/about): who it's for and how it works\n"
         f"- [Guides]({SITE}/guides): how files leak and how to check them\n"
-        "- [Source code](https://github.com/NPCmillionaire/unredact.tools)\n\n"
+        "- [Source code](https://github.com/legitbizXYZ/unredact.tools)\n"
+        "- [PyPI package](https://pypi.org/project/unredact-tools/): `pip install unredact-tools`\n\n"
         f"## Guides\n\n{guides}")
 
 
 @app.get("/sitemap.xml")
 def sitemap():
-    paths = ["/", "/about", "/privacy", "/contact", "/donate", "/guides", *(f"/{s}" for s in GUIDES)]
+    paths = ["/", "/extension", "/about", "/privacy", "/contact", "/donate", "/guides", *(f"/{s}" for s in GUIDES)]
     urls = "".join(f"  <url><loc>{SITE}{p}</loc></url>\n" for p in paths)
     return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

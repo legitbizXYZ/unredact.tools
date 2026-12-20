@@ -5,6 +5,8 @@
 ### See what your files give away before someone else does. Then scrub it.
 
 [![tests](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml/badge.svg)](https://github.com/legitbizXYZ/unredact.tools/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/unredact-tools?color=10b981&labelColor=050505&logo=pypi&logoColor=10b981)](https://pypi.org/project/unredact-tools/)
+[![AUR](https://img.shields.io/aur/version/unredact-tools?color=10b981&labelColor=050505)](https://aur.archlinux.org/packages/unredact-tools)
 ![python](https://img.shields.io/badge/python-3.10%2B-050505?logo=python&logoColor=10b981)
 ![local-first](https://img.shields.io/badge/runs-100%25%20local-10b981)
 ![license](https://img.shields.io/badge/license-MIT-050505)
@@ -76,7 +78,34 @@ Good tools exist (ExifTool, mat2, Dangerzone), but each one does a single job, a
 
 ## 📦 Install
 
-**One line** (macOS and Linux: Homebrew, apt, dnf, pacman, zypper, apk):
+**Homebrew** (macOS / Linux — auto-installs `tesseract` and `ffmpeg`):
+
+```bash
+brew install legitbizXYZ/tap/unredact-tools
+```
+
+**From [PyPI](https://pypi.org/project/unredact-tools/):**
+
+```bash
+pip install unredact-tools            # CLI (metadata, PDFs, Office, text)
+pip install "unredact-tools[all]"     # + HEIC, OCR/vision, web UI, geo
+uv tool install unredact-tools        # or run ephemerally: uvx unredact-tools
+```
+
+**Arch Linux ([AUR](https://aur.archlinux.org/packages/unredact-tools)):**
+
+```bash
+yay -S unredact-tools
+```
+
+For OCR / visual checks and audio / video support, also install system tools:
+
+```bash
+brew install tesseract ffmpeg         # macOS
+sudo apt install tesseract-ocr ffmpeg # Debian / Ubuntu
+```
+
+**One-line installer** (macOS and Linux — installs `tesseract`, `ffmpeg`, and an isolated virtualenv automatically):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/legitbizXYZ/unredact.tools/main/install.sh | bash
@@ -98,7 +127,6 @@ Re-running it updates to the latest version. The installer is tested on clean Ub
 git clone https://github.com/legitbizXYZ/unredact.tools
 cd unredact.tools
 pip install -e ".[all]"            # or just `pip install -e .` for metadata-only
-brew install tesseract ffmpeg      # apt install tesseract-ocr ffmpeg on Linux
 ```
 
 This installs three equivalent commands: **`unredact.tools`**, the short **`unredact`**, and the legacy `unredact-file`.
@@ -108,13 +136,13 @@ This installs three equivalent commands: **`unredact.tools`**, the short **`unre
 
 | Extra | Command | Adds |
 |---|---|---|
-| HEIC / HEIF | `pip install -e ".[heic]"` | iPhone photos |
+| HEIC / HEIF | `pip install "unredact-tools[heic]"` | iPhone photos |
 | Audio / video | `brew install ffmpeg` · `apt install ffmpeg` | MP4, MOV, MKV, MP3, FLAC… |
-| **Visual checks** | `pip install -e ".[vision]"` + `brew install tesseract` · `apt install tesseract-ocr` | OCR, QR/barcodes, plates, faces, pixelation, printer dots, camera ID |
+| **Visual checks** | `pip install "unredact-tools[vision]"` + `brew install tesseract` · `apt install tesseract-ocr` | OCR, QR/barcodes, plates, faces, pixelation, printer dots, camera ID |
 | AI scene review *(optional)* | [Ollama](https://ollama.com) + `ollama pull qwen3-vl:8b` | `scan --scene`: reflections, landmarks, regional clues |
-| Web app | `pip install -e ".[web]"` | `unredact.tools web`: drag-and-drop UI in the browser |
-| City odds | `pip install -e ".[geo]"` | offline city list for `sun`'s where-people-live breakdown |
-| Everything | `pip install -e ".[all]"` | all of the above |
+| Web app | `pip install "unredact-tools[web]"` | `unredact.tools web`: drag-and-drop UI in the browser |
+| City odds | `pip install "unredact-tools[geo]"` | offline city list for `sun`'s where-people-live breakdown |
+| Everything | `pip install "unredact-tools[all]"` | all of the above |
 | Dev / tests | `pip install -e ".[dev]"` | pytest + leaky-fixture generators |
 
 </details>
@@ -257,7 +285,7 @@ Colors follow your terminal: they're off automatically when piped, and `NO_COLOR
 The exit code is `0` when nothing high or critical is found and `2` when something is, so you can block a release that would publish leaky files:
 
 ```yaml
-- run: pip install git+https://github.com/legitbizXYZ/unredact.tools
+- run: pip install unredact-tools
 - run: unredact.tools scan public/**/*.{pdf,jpg,png,docx} --no-color
 ```
 
@@ -268,7 +296,7 @@ The exit code is `0` when nothing high or critical is found and `2` when somethi
 The same scan and sanitize, in a browser: drop files, read the **"what this file gives away"** report, download recovered artifacts, pick visual-redaction options, and download the clean copy.
 
 ```bash
-pip install -e ".[web,vision]"
+pip install "unredact-tools[web,vision]"
 unredact.tools web                 # http://127.0.0.1:8000
 ```
 
@@ -563,9 +591,22 @@ unredact.tools scan ./demo/* --extract ./demo/loot
 
 ---
 
+## More from [`legit{biz} —research`](https://research.legitbiz.xyz)
+
+| Tool | What it does | Install |
+|---|---|---|
+| **[doxxx](https://github.com/legitbizXYZ/doxxx)** | Local-first username, email & phone OSINT CLI + MCP server (3,158 modules, 5-hop pivots) | `uv tool install doxxx` · `brew install legitbizXYZ/tap/doxxx` · `yay -S doxxx` |
+| **[govint](https://github.com/legitbizXYZ/govint)** | Public-records OSINT across 20 US databases into one entity graph & sourced dossier | `uv tool install govint` · `brew install legitbizXYZ/tap/govint` · `yay -S govint` |
+| **[keyhound](https://github.com/legitbizXYZ/keyhound)** | Parallel Rust TUI & scanner for secrets, PII & cards across trees, git, archives & mail | `cargo install --git https://github.com/legitbizXYZ/keyhound` · `yay -S keyhound` · `pacman -S keyhound` |
+| **[bettertui](https://github.com/legitbizXYZ/bettertui)** | Textual TUI & local web dashboard driving `bettercap` over its REST/WebSocket API | `uv tool install bettercaptui` · `brew install legitbizXYZ/tap/bettertui` · `yay -S bettertui` |
+| **[amass-wizard](https://github.com/legitbizXYZ/amass-wizard)** | Interactive OWASP Amass v5 configurator with key import & parallel 22-API validation | `brew install legitbizXYZ/tap/amass-wizard` · `yay -S amass-wizard` |
+| **[hydra-onion](https://github.com/legitbizXYZ/hydra-onion)** | Hardened loopback-only Tor v3 onion service wrapper with x25519 client auth | `git clone https://github.com/legitbizXYZ/hydra-onion` |
+
+---
+
 <div align="center">
 
-**[unredact.tools](https://unredact.tools)** · built by [legit{biz} —research](https://github.com/legitbizXYZ) · [legitbiz.xyz](https://legitbiz.xyz)
+**[unredact.tools](https://unredact.tools)** · [PyPI](https://pypi.org/project/unredact-tools/) · [AUR](https://aur.archlinux.org/packages/unredact-tools) · built by [legit{biz} —research](https://github.com/legitbizXYZ) · [research.legitbiz.xyz](https://research.legitbiz.xyz)
 
 <sub>Know what you're sharing.</sub>
 

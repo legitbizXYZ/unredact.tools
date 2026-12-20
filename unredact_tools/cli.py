@@ -258,7 +258,7 @@ examples:
 supports:
   images (JPEG PNG WebP TIFF HEIC) · PDF · DOCX XLSX PPTX · audio/video (ffmpeg) · text
 
-docs: https://github.com/NPCmillionaire/unredact.tools"""
+docs: https://github.com/legitbizXYZ/unredact.tools"""
 
 SCAN_DESC = """\
 Show what a file gives away: GPS, device serials, authors, usernames, failed

@@ -56,9 +56,17 @@ def _text(el):
     return " | ".join(parts)
 
 
+XMP_PARSER = etree.XMLParser(
+    recover=True,
+    resolve_entities=False,
+    no_network=True,
+    load_dtd=False,
+)
+
+
 def scan_xmp(report: Report, packet: bytes, source="XMP"):
     try:
-        root = etree.fromstring(packet, etree.XMLParser(recover=True, huge_tree=True))
+        root = etree.fromstring(packet, XMP_PARSER)
     except Exception as e:  # noqa: BLE001
         report.errors.append(f"XMP parse failed: {e}")
         return

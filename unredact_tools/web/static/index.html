@@ -25,17 +25,18 @@
  "description": "See what metadata and hidden content your photos, PDFs and Office files leak (GPS, device serials, authors, failed redactions, hidden text, printer tracking dots), then download a clean copy.",
  "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
  "license": "https://opensource.org/licenses/MIT",
- "sameAs": ["https://github.com/NPCmillionaire/unredact.tools"]}
+ "sameAs": ["https://github.com/legitbizXYZ/unredact.tools", "https://pypi.org/project/unredact-tools/"]}
 </script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
   <nav>
+    <a href="/extension">Chrome extension</a>
     <a href="/about">About</a>
     <a href="/contact">Contact</a>
     <a href="/donate">Donate</a>
-    <a href="https://github.com/NPCmillionaire/unredact.tools" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <a href="https://github.com/legitbizXYZ/unredact.tools" target="_blank" rel="noopener noreferrer">GitHub</a>
   </nav>
 </header>
 
@@ -84,6 +85,13 @@
     <p><strong>Text</strong>: invisible zero-width watermarks and Unicode tag characters used to tag individual copies, and look-alike letters swapped in from other alphabets.</p>
     <h2>How metadata removal works</h2>
     <p>Each clean copy is rebuilt from the visible content only, instead of deleting known fields one by one, so nothing the tool doesn't recognize gets carried over. The copy is then scanned again and the result shown before you download it. Your original file is never modified.</p>
+    <h2>Install from PyPI (run locally)</h2>
+    <p>Prefer to keep sensitive files on your own machine or run checks in CI? Install the CLI or local web app from <a href="https://pypi.org/project/unredact-tools/" target="_blank" rel="noopener noreferrer">PyPI</a>:</p>
+<pre class="cli"><span>$</span> pip install unredact-tools            <span># CLI (metadata, PDFs, Office, text)</span>
+<span>$</span> pip install "unredact-tools[all]"     <span># + HEIC, OCR/vision, web UI, geo</span>
+<span>$</span> unredact.tools scan photo.jpg
+<span>$</span> unredact.tools sanitize memo.docx
+<span>$</span> unredact.tools web                    <span># this site, locally</span></pre>
   </section>
 </main>
 
@@ -93,7 +101,7 @@
   <span><a href="/sites">All Subdomains</a></span>
   <span>Tor mirror: <a class="onion" href="http://unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion/" rel="noopener noreferrer">unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion</a></span>
   <span><a href="/guides">Guides</a></span>
-  <span>Developed by <a href="https://legitbiz.xyz" rel="noopener noreferrer">legitbiz.xyz</a></span>
+  <span>Developed by <a href="https://research.legitbiz.xyz" rel="noopener noreferrer">legit{biz} --research</a></span>
 </footer>
 
 <template id="card-tpl">

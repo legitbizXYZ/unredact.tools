@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Chrome extension · unredact.tools</title>
+<meta name="description" content="Install the unredact.tools Chrome extension: it checks photos, PDFs and Office files for GPS, names and fake redactions before you upload them, on your device.">
+<link rel="canonical" href="https://unredact.tools/extension">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="unredact.tools">
+<meta property="og:title" content="Chrome extension · unredact.tools">
+<meta property="og:description" content="Install the unredact.tools Chrome extension: it checks photos, PDFs and Office files for GPS, names and fake redactions before you upload them, on your device.">
+<meta property="og:url" content="https://unredact.tools/extension">
+<meta property="og:image" content="https://unredact.tools/static/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+  <nav>
+    <a href="/extension" aria-current="page">Chrome extension</a>
+    <a href="/about">About</a>
+    <a href="/contact">Contact</a>
+    <a href="/donate">Donate</a>
+    <a href="https://github.com/legitbizXYZ/unredact.tools" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </nav>
+</header>
+
+<main class="prose ext-page">
+  <p class="eyebrow">Chrome extension</p>
+  <h1>Check files <span class="hl">before you send them</span>.</h1>
+  <p class="lede">The same checks as this site, built into your browser. When you attach a photo, PDF or Office file on an email, chat, social or cloud storage site, it's scanned first. If it leaks, you choose: Clean &amp; Upload, Upload Original, or Cancel.</p>
+
+  <div class="status live">
+    <span>✓</span>
+    <span><b>Now live on the Chrome Web Store!</b> Install with one click to get automatic updates. Works on Chrome, Edge, Brave, Arc and Vivaldi.</span>
+  </div>
+
+  <div class="dl">
+    <a class="btn" href="https://chromewebstore.google.com/detail/ipjgdfniodlnhmnbbgcepnkckhddengj?utm_source=item-share-cb" target="_blank" rel="noopener noreferrer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/></svg>
+      Add to Chrome · Free
+    </a>
+    <span class="meta">Chrome Web Store · Free · Chrome, Brave, Edge, Arc, Vivaldi</span>
+  </div>
+
+  <img class="shot" src="/static/extension-toast.jpg" width="1280" height="800" alt="An email with a PDF attached. The extension's warning lists 24 leaks, including text under a redaction box, deleted text and GPS, with Clean &amp; Upload, Upload Original and Cancel buttons." loading="lazy">
+
+  <h2>Install in seconds</h2>
+  <ol class="steps">
+    <li><b>Open the Chrome Web Store:</b> Click <a href="https://chromewebstore.google.com/detail/ipjgdfniodlnhmnbbgcepnkckhddengj?utm_source=item-share-cb" target="_blank" rel="noopener noreferrer"><b>Add to Chrome</b> on the unredact.tools listing</a>.</li>
+    <li><b>Confirm the prompt:</b> Click <b>Add extension</b> to enable real-time local scanning.</li>
+    <li><b>Pin it</b> (optional): Click the puzzle-piece icon in your browser toolbar, then click the pin next to unredact.tools.</li>
+    <li><b>Start sending safely:</b> Reload any open tabs (Gmail, Outlook, Slack, Discord, X, etc.) — uploads are now protected.</li>
+  </ol>
+  <p>That's it. A settings page opens with the list of protected sites. Every site can be turned off, and you can add your own from the toolbar button.</p>
+
+  <details class="manual-install">
+    <summary>Prefer manual / offline install? Download .zip</summary>
+    <div class="manual-body">
+      <p>If you prefer not to use the Chrome Web Store or want to inspect the source offline:</p>
+      <div class="dl" style="margin: 10px 0 16px;">
+        <a class="btn ghost" href="https://github.com/legitbizXYZ/unredact.tools/releases/download/extension-v0.1.2/unredact-tools-chrome-0.1.2.zip">Download extension (.zip)</a>
+        <span class="meta">v0.1.2 · 1.3 MB · SHA-256: <code class="hash">69a58480eb268005f60ae147c393f3ab9364e66fdeca37c9e0eb8cad49feb9ee</code></span>
+      </div>
+      <ol class="steps">
+        <li><b>Download the zip</b> above and unzip it to a permanent folder on your device.</li>
+        <li><b>Open extensions:</b> Type <code>chrome://extensions</code> in your address bar (in Edge: <code>edge://extensions</code>, Brave: <code>brave://extensions</code>).</li>
+        <li><b>Turn on Developer mode</b> in the top right.</li>
+        <li><b>Click “Load unpacked”</b> and select the unzipped <code>unredact-tools-chrome-0.1.2</code> folder.</li>
+      </ol>
+    </div>
+  </details>
+
+  <h2>What it does</h2>
+  <ul>
+    <li><strong>Clean before send.</strong> Uploads through the file picker or drag-and-drop are held for a moment and scanned. Clean files go straight through; leaky ones get a short warning listing what they give away.</li>
+    <li><strong>Right-click to inspect.</strong> Right-click any image, PDF, video or download link and choose “Inspect with unredact.tools” to see what a file you found online reveals, without saving it first.</li>
+    <li><strong>Finds:</strong> GPS, names, device serial numbers and uncropped thumbnails in photos. Text under black boxes, deleted text from earlier versions, and attachments in PDFs. Comments, tracked changes, hidden text and speaker notes in Word, Excel and PowerPoint.</li>
+  </ul>
+  <img class="shot" src="/static/extension-report.jpg" width="1280" height="800" alt="The extension's report for a PDF: 24 leaks found, with names, software, dates and the text recovered from under a black box." loading="lazy">
+
+  <h2>Private by design</h2>
+  <p>Everything runs inside your browser. No file is uploaded to us or anyone else, there's no account and no analytics. Details are on the <a href="/privacy">privacy page</a>, and the code is <a href="https://github.com/legitbizXYZ/unredact.tools/tree/main/extension" target="_blank" rel="noopener noreferrer">on GitHub</a>.</p>
+
+  <h2>Good to know</h2>
+  <ul>
+    <li><strong>Automatic updates:</strong> Installed from the Chrome Web Store, updates arrive automatically through your browser. If you previously installed a manual developer copy, remove it from <code>chrome://extensions</code> and switch to the store version.</li>
+    <li><strong>100% Local processing:</strong> All detection and cleaning executes in your browser's WebAssembly sandbox. Files never leave your device.</li>
+    <li><strong>Firefox and Safari</strong> aren't supported yet. Use <a href="/">the website</a> or <code>pip install "unredact-tools[web]"</code> in the meantime.</li>
+  </ul>
+</main>
+
+<footer>
+  <span>unredact.tools</span>
+  <span>Original files are never modified. Every clean copy is re-scanned before you get it.</span>
+  <span>Tor mirror: <a class="onion" href="http://unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion/" rel="noopener noreferrer">unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion</a></span>
+  <span><a href="/guides">Guides</a></span>
+  <span>Developed by <a href="https://research.legitbiz.xyz" rel="noopener noreferrer">legit{biz} --research</a></span>
+</footer>
+</body>
+</html>

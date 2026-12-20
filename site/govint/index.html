@@ -7,9 +7,6 @@
 <meta name="description" content="Give govint a company or person name. It searches 20 US government databases, links the results into one graph, and writes a sourced dossier.">
 <meta property="og:title" content="govint">
 <meta property="og:description" content="Public-records OSINT from the command line. SEC, sanctions, federal spending, FEC, lobbying, FAA, PPP, ICIJ and more, in one sourced dossier.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,7 +19,7 @@
       <a href="#sources">sources</a>
       <a href="#commands">commands</a>
       <a href="#install">install</a>
-      <a href="https://github.com/NPCmillionaire/govint">github</a>
+      <a href="https://github.com/legitbizXYZ/govint">github</a>
     </nav>
   </div>
 </header>
@@ -161,7 +158,7 @@
   <p class="note">Needs Python and <a href="https://docs.astral.sh/uv/">uv</a>. Most sources work with no keys.</p>
   <div class="cmd">
 <pre><code><span class="c"># install</span>
-git clone https://github.com/NPCmillionaire/govint
+git clone https://github.com/legitbizXYZ/govint
 uv tool install --editable ./govint
 
 <span class="c"># SEC requires a contact in the User-Agent</span>
@@ -176,7 +173,7 @@ govint sync csl                       <span class="c"># sanctions, ~30 MB</span>
 govint sync faa                       <span class="c"># aircraft registry</span>
 govint sync offshore                  <span class="c"># ICIJ, ~750 MB on disk</span>
 govint status</code></pre>
-    <button class="copy" type="button" data-copy="git clone https://github.com/NPCmillionaire/govint
+    <button class="copy" type="button" data-copy="git clone https://github.com/legitbizXYZ/govint
 uv tool install --editable ./govint
 govint config contact you@example.com
 govint sync csl
@@ -192,7 +189,7 @@ govint status">copy</button>
 </main>
 
 <footer class="wrap foot">
-  <span>govint · <a href="https://github.com/NPCmillionaire/govint">github.com/NPCmillionaire/govint</a></span>
+  <span>govint · <a href="https://github.com/legitbizXYZ/govint">github.com/legitbizXYZ/govint</a></span>
   <span>Data from US government public records.</span>
 </footer>
 

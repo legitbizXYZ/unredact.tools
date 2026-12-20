@@ -18,11 +18,16 @@ export const DEFAULT_SITES = [
   { id: "box", label: "Box", matches: ["https://app.box.com/*"] },
 ];
 
+// Per-site behavior: ask first, clean without asking, or leave uploads alone.
+export const MODES = ["warn", "auto", "off"];
+export const MODE_LABELS = { warn: "Ask first", auto: "Clean automatically", off: "Off" };
+
 export const DEFAULTS = {
   sites: Object.fromEntries(DEFAULT_SITES.map((s) => [s.id, true])),
   custom: [], // ["https://example.com/*"]
+  siteModes: {}, // per-site override by site id or custom pattern: "warn" | "auto" | "off"
   minSeverity: "medium", // what counts as a "leak" in the upload toast
-  autoClean: false, // clean without asking
+  autoClean: false, // default for sites without their own override
   maxMB: 25, // larger files upload untouched
   quietWhenClean: false, // hide the "no leaks" confirmation
   deepScanUrl: "http://127.0.0.1:8000",
@@ -31,14 +36,28 @@ export const DEFAULTS = {
 export async function getSettings() {
   const s = await chrome.storage.sync.get(DEFAULTS);
   s.sites = { ...DEFAULTS.sites, ...s.sites };
+  s.custom = Array.isArray(s.custom) ? s.custom : [];
+  s.siteModes = { ...(s.siteModes || {}) };
   return s;
 }
 
 export const setSettings = (patch) => chrome.storage.sync.set(patch);
 
+export const defaultMode = (s) => (s.autoClean ? "auto" : "warn");
+export const siteMode = (s, key) => s.siteModes?.[key] || defaultMode(s);
+
+// What should happen to uploads on this URL: "warn", "auto" or "off".
+export function modeFor(s, url) {
+  const site = siteFor(url);
+  if (site) return s.sites[site.id] ? siteMode(s, site.id) : "off";
+  const pat = (s.custom || []).find((p) => matchesUrl([p], url));
+  return pat ? siteMode(s, pat) : "off";
+}
+
 export function activeMatches(s) {
-  const m = DEFAULT_SITES.filter((x) => s.sites[x.id]).flatMap((x) => x.matches);
-  return [...new Set([...m, ...s.custom])];
+  const m = DEFAULT_SITES.filter((x) => s.sites[x.id] && siteMode(s, x.id) !== "off").flatMap((x) => x.matches);
+  const custom = s.custom.filter((p) => siteMode(s, p) !== "off");
+  return [...new Set([...m, ...custom])];
 }
 
 // Does this URL fall under one of the given match patterns? (scheme://host/path with * wildcards)

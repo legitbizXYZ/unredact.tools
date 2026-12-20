@@ -1,5 +1,5 @@
 // Service worker: context menu, content-script registration, offscreen engine lifecycle.
-import { getSettings, activeMatches } from "./shared/settings.js";
+import { getSettings, activeMatches, modeFor } from "./shared/settings.js";
 
 const MENU = "unredact-inspect";
 const SCRIPT_IDS = ["ur-shim", "ur-intercept"];
@@ -7,7 +7,8 @@ const BLOB_TTL_MS = 5 * 60_000;
 const BLOB_MAX = 32;
 const blobs = new Map(); // token -> {b64, name, type, url, expires}
 const STATS_KEY = "urStats"; // {removed, uploads, updatedAt} in local storage
-const BADGE_COLOR = { red: 16, green: 185, blue: 129, alpha: 255 }; // #10b981
+const BADGE_BG = "#10b981";
+const BADGE_FG = "#050505";
 
 async function getStats() {
   const s = await chrome.storage.local.get({ [STATS_KEY]: { removed: 0, uploads: 0 } });
@@ -15,17 +16,21 @@ async function getStats() {
 }
 function setBadge(n) {
   if (n && n > 0) {
-    chrome.action.setBadgeText({ text: String(n) });
-    chrome.action.setBadgeColor({ color: BADGE_COLOR });
+    chrome.action.setBadgeText({ text: n > 999 ? "999+" : String(n) });
+    chrome.action.setBadgeBackgroundColor({ color: BADGE_BG });
+    chrome.action.setBadgeTextColor?.({ color: BADGE_FG });
   } else {
     chrome.action.setBadgeText({ text: "" });
   }
 }
 async function setStats(patch) {
+  const addRemoved = Math.max(0, Math.floor(Number(patch.removed) || 0));
+  const addUploads = Math.max(0, Math.floor(Number(patch.uploads) || 0));
+  if (!addRemoved && !addUploads) return;
   const cur = await getStats();
   const next = {
-    removed: cur.removed + (patch.removed || 0),
-    uploads: cur.uploads + (patch.uploads || 0),
+    removed: cur.removed + addRemoved,
+    uploads: cur.uploads + addUploads,
     updatedAt: Date.now(),
   };
   await chrome.storage.local.set({ [STATS_KEY]: next });
@@ -43,8 +48,10 @@ function pruneBlobs(now = Date.now()) {
   }
 }
 
+// Our own pages (popup, report, options, onboarding), whether or not they're open in a tab.
+// Content scripts report the host page's URL, so they never match this origin.
 function isExtensionPage(sender) {
-  return !sender?.tab && typeof sender?.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
+  return (!sender?.id || sender.id === chrome.runtime.id) && typeof sender?.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
 }
 
 // ------------------------------------------------------------------ setup
@@ -57,12 +64,19 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
     });
   });
   await syncScripts();
+  await restoreBadge();
   if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("onboard/onboard.html") });
 });
 chrome.runtime.onStartup.addListener(syncScripts);
 chrome.runtime.onStartup.addListener(restoreBadge);
+
+// Alt+Shift+U (or whatever the user rebinds) opens the batch dropzone in a small window.
+function openBatch() {
+  chrome.windows.create({ url: chrome.runtime.getURL("batch/batch.html"), type: "popup", width: 560, height: 680 });
+}
+chrome.commands?.onCommand?.addListener((cmd) => { if (cmd === "open-batch") openBatch(); });
 chrome.storage.onChanged.addListener((c, area) => {
-  if (area === "sync" && (c.sites || c.custom)) syncScripts();
+  if (area === "sync" && (c.sites || c.custom || c.siteModes)) syncScripts();
 });
 // custom sites are optional host permissions: re-register when the user grants or revokes one
 chrome.permissions.onAdded.addListener(syncScripts);
@@ -154,11 +168,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const priv = isExtensionPage(sender);
     switch (msg?.op) {
       case "ensureEngine": await ensureEngine(); return { ok: true };
+      case "siteMode": {
+        // content scripts can't import the settings module; they ask for their page's mode
+        const url = sender?.url || msg?.url || "";
+        return { mode: modeFor(await getSettings(), url) };
+      }
       case "stats": {
         await setStats({ removed: Number(msg?.removed || 0), uploads: Number(msg?.uploads || 0) });
         return { ok: true };
       }
       case "resetStats": {
+        if (!priv) return { error: "forbidden" };
         await chrome.storage.local.set({ [STATS_KEY]: { removed: 0, uploads: 0, updatedAt: Date.now() } });
         setBadge(0);
         return { ok: true };
@@ -182,6 +202,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case "openOptions":
         if (!priv) return { error: "forbidden" };
         chrome.runtime.openOptionsPage();
+        return { ok: true };
+      case "openBatch":
+        if (!priv) return { error: "forbidden" };
+        openBatch();
         return { ok: true };
       default: return { error: "unknown op" };
     }

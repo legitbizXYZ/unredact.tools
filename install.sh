@@ -85,7 +85,7 @@ if [ "$UNINSTALL" = 1 ]; then
       rm -f "$BIN_DIR/$c"; ok "removed $BIN_DIR/$c"
     fi
   done
-  if [ -d "$PREFIX" ]; then rm -rf "$PREFIX"; ok "removed $PREFIX"; fi
+  if [ -n "$PREFIX" ] && [ "$PREFIX" != "/" ] && [ -d "$PREFIX" ]; then rm -rf "$PREFIX"; ok "removed $PREFIX"; fi
   info "system packages (tesseract, ffmpeg) and Ollama were left alone"
   exit 0
 fi
@@ -212,7 +212,13 @@ else
   info "from $REPO ($REF)"
   have git || warn "git not found: pip will need it to fetch from GitHub"
 fi
-[ -n "$EXTRAS" ] && SPEC="unredact-tools[$EXTRAS] @ $( [ -n "$FROM" ] && printf 'file://%s' "$SPEC" || printf '%s' "$SPEC" )"
+if [ -n "$EXTRAS" ]; then
+  if [ -n "$FROM" ]; then
+    SPEC="${SPEC}[${EXTRAS}]"
+  else
+    SPEC="unredact-tools[${EXTRAS}] @ ${SPEC}"
+  fi
+fi
 "$VENV/bin/python" -m pip install -q --upgrade "$SPEC" || die "pip install failed"
 VERSION="$("$VENV/bin/python" -c 'import unredact_tools; print(unredact_tools.__version__)')"
 ok "unredact.tools $VERSION in $VENV"
@@ -252,15 +258,19 @@ fi
 # ---------------------------------------------------------------- self-check
 step "Checking the install"
 "$VENV/bin/unredact.tools" --version >/dev/null || die "the installed command doesn't run"
-feat() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else info "– $1 ($3)"; fi; }
-feat "metadata, PDF, Office scanning" "true" ""
+feat() {
+  local label="$1" hint="$2"
+  shift 2
+  if "$@" >/dev/null 2>&1; then ok "$label"; else info "– $label ($hint)"; fi
+}
+check_ocr() { have tesseract && "$VENV/bin/python" -c 'import cv2'; }
+feat "metadata, PDF, Office scanning" "" true
 feat "visual checks (codes, faces, pixelation, printer dots, camera ID)" \
-  "'$VENV/bin/python' -c 'import cv2, zxingcpp'" "re-run without --minimal"
-feat "OCR + license plates" "have tesseract && '$VENV/bin/python' -c 'import cv2'" \
-  "needs tesseract + the visual extra"
-feat "audio/video" "have ffmpeg" "install ffmpeg"
-feat "city odds for sun" "'$VENV/bin/python' -c 'import geonamescache'" "re-run without --minimal"
-feat "AI scene review" "have ollama" "re-run with --with-ai"
+  "re-run without --minimal" "$VENV/bin/python" -c 'import cv2, zxingcpp'
+feat "OCR + license plates" "needs tesseract + the visual extra" check_ocr
+feat "audio/video" "install ffmpeg" have ffmpeg
+feat "city odds for sun" "re-run without --minimal" "$VENV/bin/python" -c 'import geonamescache'
+feat "AI scene review" "re-run with --with-ai" have ollama
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;

@@ -1,4 +1,4 @@
-import { DEFAULT_SITES, getSettings, setSettings, granted, requestHosts, allSiteMatches } from "../shared/settings.js";
+import { DEFAULT_SITES, getSettings, setSettings, granted, requestHosts, allSiteMatches, MODES, MODE_LABELS, siteMode } from "../shared/settings.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -14,28 +14,36 @@ const save = async (patch) => {
   t = setTimeout(() => $("saved").classList.remove("on"), 1200);
 };
 
+const modeOptions = (cur) => MODES.map((m) => `<option value="${m}"${m === cur ? " selected" : ""}>${MODE_LABELS[m]}</option>`).join("");
+
 async function paintSites() {
-  const on = await Promise.all(DEFAULT_SITES.map(async (x) => s.sites[x.id] && (await granted(x.matches))));
-  $("sites").innerHTML = DEFAULT_SITES.map((x, i) => `<div class="item"><div class="lbl">${esc(x.label)}<div class="sub">${esc(x.matches[0].replace(/^https:\/\/|\/\*$/g, ""))}</div></div>
-  <label class="switch"><input type="checkbox" data-site="${x.id}" aria-label="${esc(x.label)}" ${on[i] ? "checked" : ""}><span></span></label></div>`).join("");
+  const allowed = await Promise.all(DEFAULT_SITES.map((x) => granted(x.matches)));
+  $("sites").innerHTML = DEFAULT_SITES.map((x, i) => {
+    const cur = s.sites[x.id] ? siteMode(s, x.id) : "off";
+    return `<div class="item"><div class="lbl">${esc(x.label)}<div class="sub">${esc(x.matches[0].replace(/^https:\/\/|\/\*$/g, ""))}${allowed[i] ? "" : " · not allowed yet"}</div></div>
+    <select data-site="${x.id}" aria-label="${esc(x.label)}">${modeOptions(cur)}</select></div>`;
+  }).join("");
   paintCount();
 }
 function paintCount() {
-  const n = $("sites").querySelectorAll("input:checked").length;
+  const n = DEFAULT_SITES.filter((x) => s.sites[x.id] && siteMode(s, x.id) !== "off").length;
   $("oncount").textContent = `${n} of ${DEFAULT_SITES.length} on`;
 }
 await paintSites();
 $("sites").addEventListener("change", async (e) => {
   const id = e.target.dataset.site;
   if (!id) return;
-  const want = e.target.checked;
-  if (want && !(await requestHosts(DEFAULT_SITES.find((x) => x.id === id).matches))) { e.target.checked = false; return; }
+  const m = e.target.value;
+  const site = DEFAULT_SITES.find((x) => x.id === id);
+  if (m !== "off" && !(await requestHosts(site.matches))) { await paintSites(); return; }
+  await save({ sites: { ...s.sites, [id]: m !== "off" }, siteModes: { ...s.siteModes, [id]: m } });
   paintCount();
-  save({ sites: { ...s.sites, [id]: want } });
 });
 $("grantall").onclick = async () => {
   if (!(await requestHosts(allSiteMatches()))) return;
-  await save({ sites: Object.fromEntries(DEFAULT_SITES.map((x) => [x.id, true])) });
+  const modes = { ...s.siteModes };
+  DEFAULT_SITES.forEach((x) => { if (modes[x.id] === "off") delete modes[x.id]; });
+  await save({ sites: Object.fromEntries(DEFAULT_SITES.map((x) => [x.id, true])), siteModes: modes });
   await paintSites();
   $("grantall").textContent = "All set";
   $("grantall").disabled = true;
@@ -43,14 +51,21 @@ $("grantall").onclick = async () => {
 
 function paintCustom() {
   $("custom").innerHTML = s.custom.length
-    ? s.custom.map((p, i) => `<div class="item"><div class="lbl">${esc(p)}</div><button class="rm" data-i="${i}" aria-label="Remove ${esc(p)}">×</button></div>`).join("")
+    ? s.custom.map((p, i) => `<div class="item"><div class="lbl">${esc(p)}</div><select data-custom="${esc(p)}" aria-label="${esc(p)}">${modeOptions(siteMode(s, p))}</select><button class="rm" data-i="${i}" aria-label="Remove ${esc(p)}">×</button></div>`).join("")
     : `<div class="item"><div class="lbl muted">None yet. Add a site here or use the toolbar popup on any page.</div></div>`;
 }
 paintCustom();
+$("custom").addEventListener("change", async (e) => {
+  const p = e.target.dataset.custom;
+  if (p == null) return;
+  await save({ siteModes: { ...s.siteModes, [p]: e.target.value } });
+});
 $("custom").addEventListener("click", async (e) => {
   const i = e.target.dataset.i;
   if (i == null) return;
-  await save({ custom: s.custom.filter((_, k) => k !== Number(i)) });
+  const modes = { ...s.siteModes };
+  delete modes[s.custom[Number(i)]];
+  await save({ custom: s.custom.filter((_, k) => k !== Number(i)), siteModes: modes });
   paintCustom();
 });
 $("addform").addEventListener("submit", async (e) => {
@@ -87,5 +102,8 @@ for (const k of ["minSeverity", "deepScanUrl", "maxMB"]) {
 }
 for (const k of ["autoClean", "quietWhenClean"]) {
   $(k).checked = !!s[k];
-  $(k).addEventListener("change", (e) => save({ [k]: e.target.checked }));
+  $(k).addEventListener("change", async (e) => {
+    await save({ [k]: e.target.checked });
+    if (k === "autoClean") await paintSites(); // the per-site selects fall back to this default
+  });
 }

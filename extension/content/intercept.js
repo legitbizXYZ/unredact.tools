@@ -1,16 +1,23 @@
-// "Clean before send": holds back file uploads (picker, drag-and-drop) on protected sites,
-// scans them locally, and lets the person choose to upload a cleaned copy or the original.
+// "Clean before send": holds back file uploads (picker, drag-and-drop, pasted files) on protected
+// sites, scans them locally, and lets the person choose to upload a cleaned copy or the original.
 (() => {
   if (window.__unredactIntercept) return;
   window.__unredactIntercept = true;
 
-  const SUPPORTED = /\.(jpe?g|png|webp|gif|tiff?|heic|heif|pdf|docx|docm|xlsx|xlsm|pptx|pptm|txt|md|csv|tsv|json|mp4|m4v|mov|3gp|m4a)$/i;
+  const SUPPORTED = /\.(jpe?g|png|webp|gif|tiff?|heic|heif|pdf|docx|docm|xlsx|xlsm|pptx|pptm|txt|md|csv|tsv|json|mp4|m4v|mov|3gp|m4a|mp3|flac|wav|ogg|oga|opus|ttf|otf|woff2?|ttc)$/i;
+  // Pasted images often have no filename, only a MIME type, so trust either one.
+  const MIME_OK = /^(image\/(jpeg|png|webp|gif|tiff|heic|heif)|application\/pdf|application\/(vnd\.openxmlformats-officedocument|vnd\.ms-|msword|rtf)|text\/|video\/|audio\/|font\/|application\/(x-)?font)/i;
   const released = new WeakSet(); // events we re-dispatched ourselves
   const pending = new WeakSet(); // inputs currently being checked
   let cfg = { minSeverity: "medium", autoClean: false, maxMB: 25, quietWhenClean: false };
   const loadCfg = () => chrome.storage.sync.get(cfg).then((s) => (cfg = { ...cfg, ...s })).catch(() => {});
   loadCfg();
-  chrome.storage.onChanged.addListener(loadCfg);
+  // Per-site behavior ("warn" | "auto" | "off") is resolved by the service worker, which owns the
+  // settings module; content scripts can't import it directly.
+  let mode = "warn";
+  const loadMode = () => chrome.runtime.sendMessage({ op: "siteMode" }).then((r) => { mode = r?.mode || "warn"; }).catch(() => {});
+  loadMode();
+  chrome.storage.onChanged.addListener((_c, area) => { if (area !== "sync") return; loadCfg(); loadMode(); });
 
   // Tell the service worker that leaks were stopped (upload blocked or cleaned) so it can
   // update the running total and the toolbar badge.
@@ -19,7 +26,8 @@
     chrome.runtime.sendMessage({ op: "stats", removed, uploads }).catch(() => {});
   };
 
-  const relevant = (files) => files.some((f) => SUPPORTED.test(f.name) && f.size <= cfg.maxMB * 1048576);
+  const checkable = (f) => f.size <= cfg.maxMB * 1048576 && (SUPPORTED.test(f.name) || MIME_OK.test(f.type));
+  const relevant = (files) => files.some(checkable);
 
   // ---------------------------------------------------------------- file picker
   // composedPath() hides nodes inside *closed* shadow roots, so the event looks like it came from
@@ -96,6 +104,30 @@
     });
   }, true);
 
+  // ---------------------------------------------------------------- clipboard paste
+  // Screenshots and copied files arrive as a paste with file items, not through a picker.
+  window.addEventListener("paste", (e) => {
+    if (released.has(e)) return;
+    const dt = e.clipboardData;
+    if (!dt) return;
+    const files = [...dt.files];
+    if (!files.length || !relevant(files)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const target = e.composedPath()[0];
+    const texts = [];
+    for (const it of dt.items) if (it.kind === "string") texts.push([it.type, dt.getData(it.type)]);
+    check(files, (out) => {
+      if (!out) return; // cancelled: nothing is pasted
+      const ndt = new DataTransfer();
+      for (const [type, v] of texts) { try { ndt.setData(type, v); } catch { /* unsupported clipboard type */ } }
+      out.forEach((f) => ndt.items.add(f));
+      const ev = new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: ndt });
+      released.add(ev);
+      (target.isConnected ? target : document.activeElement || document.body).dispatchEvent(ev);
+    });
+  }, true);
+
   // ---------------------------------------------------------------- engine
   const send = (msg) => chrome.runtime.sendMessage(msg).then((r) => {
     if (r?.error) throw new Error(r.error);
@@ -116,13 +148,14 @@
   }
 
   async function check(files, done) {
+    if (mode === "off") return done(files); // site was switched off while this page stayed open
     let finished = false;
     const finish = (out) => { if (!finished) { finished = true; done(out); } };
     const t = toast();
     t.checking(files.length, () => { t.close(); finish(files); });
 
     try {
-      const targets = files.map((f, i) => ({ f, i })).filter(({ f }) => SUPPORTED.test(f.name) && f.size <= cfg.maxMB * 1048576);
+      const targets = files.map((f, i) => ({ f, i })).filter(({ f }) => checkable(f));
       await send({ op: "ensureEngine" });
       const payload = await Promise.all(targets.map(async ({ f }) => ({ name: f.name, type: f.type, b64: await b64(f) })));
       const { reports } = await send({ target: "engine", op: "scan", files: payload, min: cfg.minSeverity });
@@ -168,12 +201,13 @@
           after ? `Uploaded the cleaned copies. Still present: ${extra.join("; ") || "see report"}` : "Uploaded the cleaned copies.", !!after);
       };
 
-      if (cfg.autoClean) return doClean().catch((e) => { t.error(e, () => finish(files), () => finish(null)); });
+      if (mode === "auto") return doClean().catch((e) => { t.error(e, () => finish(files), () => finish(null)); });
 
+      const totalLeaks = leaky.reduce((a, tg) => a + tg.report.leaks, 0);
       t.leaks(leaky, {
         clean: () => doClean().catch((e) => t.error(e, () => finish(files), () => finish(null))),
         original: () => { t.close(); release(); finish(files); },
-        cancel: () => { t.close(); release(); finish(null); reportStats(total, 1); },
+        cancel: () => { t.close(); release(); finish(null); reportStats(totalLeaks, 1); },
       });
     } catch (e) {
       if (!finished) t.error(e, () => { t.close(); finish(files); }, () => { t.close(); finish(null); });
@@ -241,41 +275,57 @@
   .b.link { color: #71717a; font-size: 12px; padding: 8px 4px; } .b.link:hover { color: #ededed; }
   .spin { flex: none; width: 13px; height: 13px; border: 2px solid #27272a; border-top-color: #34d399; border-radius: 50%; animation: s .8s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  @media (prefers-color-scheme: light) {
-    .light { background: #f7f7f9 !important; color: #1a1a1a !important; border-color: #d4d4d8 !important; box-shadow: 0 18px 50px rgba(0,0,0,.12) !important; }
-    .light .bar { background: #d4d4d8 !important; }
-    .light .scanning .bar i { background: #10b981 !important; box-shadow: 0 0 10px rgba(16,185,129,.5) !important; }
-    .light .warn .bar i { background: #dc2626 !important; box-shadow: 0 0 10px rgba(220,38,38,.5) !important; }
-    .light .brand b { color: #111 !important; }
-    .light .brand b i { color: #666 !important; } .light .brand b u { color: #0f766e !important; }
-    .light .brand .tag { color: #666 !important; }
-    .light .x { color: #888 !important; } .light .x:hover { color: #111 !important; } .light .x:focus-visible { outline-color: #10b981 !important; }
-    .light .title { color: #111 !important; }
-    .light .warn .title .n { color: #b91c1c !important; }
-    .light .good .title { color: #0f766e !important; }
-    .light .warn .ic { background: rgba(220,38,38,.12) !important; color: #b91c1c !important; border-color: rgba(220,38,38,.45) !important; }
-    .light .good .ic { background: rgba(16,185,129,.12) !important; color: #0f766e !important; border-color: rgba(16,185,129,.45) !important; }
-    .light .muted { color: #666 !important; }
-    .light .tags { color: #888 !important; }
-    .light .files { background: #f3f3f6 !important; border-color: #d4d4d8 !important; }
-    .light details + details { border-top-color: #d4d4d8 !important; }
-    .light summary { color: #1a1a1a !important; } .light summary::before { color: #888 !important; }
-    .light .fn { color: #1a1a1a !important; } .light .c { color: #b91c1c !important; }
-    .light ul li b { color: #1a1a1a !important; } .light li .d { color: #666 !important; }
-    .light .sev.critical { background: #b91c1c !important; border-color: #b91c1c !important; color: #fff !important; }
-    .light .sev.high { color: #b91c1c !important; border-color: #b91c1c !important; }
-    .light .sev.medium { color: #b45309 !important; border-color: #b45309 !important; }
-    .light .sev.low { color: #0ea5e9 !important; border-color: #0ea5e9 !important; }
-    .light .note { color: #666 !important; } .light .note.bad { color: #b45309 !important; }
-    .light .row button.b.primary { background: #0f766e !important; color: #fff !important; border-color: #10b981 !important; }
-    .light .row button.b.primary:hover { background: #10b981 !important; box-shadow: 0 0 18px rgba(16,185,129,.35) !important; }
-    .light .row button.b.ghost { background: #fff !important; border-color: #d4d4d8 !important; color: #1a1a1a !important; }
-    .light .row button.b.ghost:hover { border-color: #0f766e !important; color: #0f766e !important; }
-    .light .row button.b.link { color: #666 !important; } .light .row button.b.link:hover { color: #111 !important; }
-    .light .spin { border-color: #d4d4d8 !important; border-top-color: #10b981 !important; }
-  }
+  .box.light { background: #ffffff; color: #18181b; border-color: #d4d4d8; box-shadow: 0 16px 40px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.04); }
+  .box.light .bar { background: #e4e4e7; }
+  .box.light.scanning .bar i { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,.45); }
+  .box.light.warn .bar i { background: #dc2626; box-shadow: 0 0 8px rgba(220,38,38,.45); }
+  .box.light.good .bar i { background: #059669; box-shadow: 0 0 8px rgba(5,150,105,.4); }
+  .box.light .brand { color: #71717a; }
+  .box.light .brand b { color: #18181b; }
+  .box.light .brand b i { color: #71717a; } .box.light .brand b u { color: #059669; }
+  .box.light .x { color: #71717a; } .box.light .x:hover { color: #18181b; } .box.light .x:focus-visible { outline-color: #059669; }
+  .box.light .title { color: #18181b; }
+  .box.light.warn .title .n { color: #dc2626; }
+  .box.light.good .title { color: #047857; }
+  .box.light.warn .ic { background: rgba(220,38,38,.1); color: #dc2626; border-color: rgba(220,38,38,.35); }
+  .box.light.good .ic { background: rgba(5,150,105,.1); color: #047857; border-color: rgba(5,150,105,.35); }
+  .box.light .muted { color: #52525b; }
+  .box.light .tags { color: #71717a; }
+  .box.light .files { background: #f4f4f5; border-color: #e4e4e7; }
+  .box.light .files::-webkit-scrollbar-thumb { background: #d4d4d8; }
+  .box.light details + details { border-top-color: #e4e4e7; }
+  .box.light summary { color: #18181b; } .box.light summary::before { color: #71717a; }
+  .box.light summary .c { color: #dc2626; }
+  .box.light li b { color: #18181b; } .box.light li .d { color: #52525b; }
+  .box.light .sev.critical { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .box.light .sev.high { color: #dc2626; }
+  .box.light .sev.medium { color: #b45309; }
+  .box.light .sev.low { color: #0284c7; }
+  .box.light .note { color: #52525b; } .box.light .note.bad { color: #b45309; }
+  .box.light .b.primary { background: #059669; color: #fff; border-color: #047857; }
+  .box.light .b.primary:hover { background: #10b981; border-color: #059669; box-shadow: 0 0 16px rgba(16,185,129,.3); }
+  .box.light .b.ghost { background: #fff; border-color: #d4d4d8; color: #18181b; }
+  .box.light .b.ghost:hover { border-color: #059669; color: #047857; }
+  .box.light .b.link { color: #52525b; } .box.light .b.link:hover { color: #18181b; }
+  .box.light .spin { border-color: #e4e4e7; border-top-color: #059669; }
   @media (prefers-reduced-motion: reduce) { .box, .spin, .bar i { animation: none !important; } .scanning .bar i { width: 100%; } }
   `;
+
+  // Match the host page's surface (e.g. Gmail's white background) even if the OS is in dark mode;
+  // fall back to prefers-color-scheme when the page has no explicit background color.
+  function isLightPage(lightMedia) {
+    for (const el of [document.body, document.documentElement]) {
+      if (!el) continue;
+      const bg = getComputedStyle(el).backgroundColor;
+      const m = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/.exec(bg);
+      if (!m) continue;
+      const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+      if (a <= 0.2) continue;
+      const lum = (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255;
+      return lum > 0.55;
+    }
+    return lightMedia.matches;
+  }
 
   let current = null;
   function toast() {
@@ -287,9 +337,10 @@
     (document.body || document.documentElement).appendChild(host);
     let timer = null;
     let onEsc = null;
-    const light = window.matchMedia("(prefers-color-scheme: light)");
-    const applyScheme = () => box.classList.toggle("light", light.matches);
-    light.addEventListener("change", applyScheme);
+    const lightMedia = window.matchMedia("(prefers-color-scheme: light)");
+    const useLight = () => isLightPage(lightMedia);
+    const applyScheme = () => box.classList.toggle("light", useLight());
+    lightMedia.addEventListener("change", applyScheme);
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && onEsc) { e.stopPropagation(); onEsc(); } });
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -299,13 +350,13 @@
       const close = onClose || api.close;
       // Esc never uploads: during a check it would mean "skip", so it only dismisses finished/blocked states.
       onEsc = state === "scanning" ? null : close;
-      box.className = "box " + state + (light.matches ? " light" : "");
+      box.className = "box " + state + (useLight() ? " light" : "");
       box.style.removeProperty("--t");
       box.innerHTML = `<div class="bar"><i></i></div><div class="in"><div class="brand"><b><i>[</i>unredact<u>.</u>tools<i>]</i></b><span class="tag">clean before send</span><button class="x" aria-label="Close">×</button></div>${body}</div>`;
       box.querySelector(".x").onclick = close;
     };
     const api = {
-      close() { clearTimeout(timer); host.remove(); if (current === api) current = null; },
+      close() { clearTimeout(timer); lightMedia.removeEventListener("change", applyScheme); host.remove(); if (current === api) current = null; },
       checking(n, skip) {
         frame("scanning", skip, `<div class="title"><span class="spin"></span><span class="msg">Checking ${plural(n, "file")} for leaks</span></div>
           <div class="muted">Read on this device. Nothing is uploaded until you choose.</div>
@@ -313,7 +364,8 @@
         box.querySelector('[data-a="skip"]').onclick = skip;
       },
       working(msg) {
-        box.className = "box scanning";
+        onEsc = null;
+        box.className = "box scanning" + (useLight() ? " light" : "");
         box.querySelector(".row")?.remove();
         const t = box.querySelector(".title");
         if (t) t.innerHTML = `<span class="spin"></span><span class="msg">${esc(msg)}</span>`;

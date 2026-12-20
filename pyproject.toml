@@ -9,6 +9,9 @@ description = "See what metadata and hidden content your files leak, then scrub 
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
+authors = [
+    { name = "legit{biz} —research", email = "research@legitbiz.xyz" }
+]
 keywords = ["metadata", "exif", "gps", "redaction", "pdf", "privacy", "opsec", "osint", "sanitize",
             "printer tracking dots"]
 classifiers = [
@@ -35,7 +38,7 @@ Homepage = "https://unredact.tools"
 Guides = "https://unredact.tools/guides"
 Source = "https://github.com/legitbizXYZ/unredact.tools"
 Issues = "https://github.com/legitbizXYZ/unredact.tools/issues"
-Developer = "https://legitbiz.xyz"
+Developer = "https://research.legitbiz.xyz"
 
 [project.scripts]
 "unredact.tools" = "unredact_tools.cli:main"

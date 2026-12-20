@@ -1,6 +1,8 @@
 // Images: EXIF / XMP / IPTC / PNG text / trailing data, and lossless metadata stripping.
 import exifr from "../vendor/full.esm.mjs";
 import { scanStrings, latin1, utf8, ascii, concat, indexOfBytes, mapsLink } from "./common.js";
+import { cleanTiff } from "./tiff.js";
+import { cleanHeic, heicCleanable } from "./heic.js";
 
 export function imageKind(u8) {
   if (u8[0] === 0xff && u8[1] === 0xd8) return "jpeg";
@@ -180,7 +182,7 @@ export async function scanImage(report, u8, src = "image") {
     for (const c of riffChunks(u8)) if (c.type === "EXIF" || c.type === "XMP ") report.fact("hidden", `WebP ${c.type.trim()} chunk`);
   }
 
-  report.cleanable = ["jpeg", "png", "webp"].includes(kind);
+  report.cleanable = ["jpeg", "png", "webp", "tiff"].includes(kind) || (kind === "heic" && heicCleanable(u8));
   if (!report.cleanable && kind) report.cleanNote = `${kind.toUpperCase()} can't be cleaned in the browser yet; use the CLI.`;
   return report;
 }
@@ -299,6 +301,8 @@ export async function cleanImage(u8) {
     const hdr = concat([ascii("RIFF"), Uint8Array.of(size & 255, (size >> 8) & 255, (size >> 16) & 255, (size >>> 24) & 255), ascii("WEBP")]);
     return { bytes: concat([hdr, ...body]), mime: "image/webp" };
   }
+  if (kind === "tiff") return cleanTiff(u8);
+  if (kind === "heic") return cleanHeic(u8);
   return null;
 }
 

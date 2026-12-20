@@ -13,7 +13,9 @@ let settings;
 const EXT = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx", "video/mp4": "mp4", "video/quicktime": "mov", "text/plain": "txt" };
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx", "video/mp4": "mp4", "video/quicktime": "mov", "text/plain": "txt",
+  "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/flac": "flac", "audio/wav": "wav", "audio/x-wav": "wav", "audio/ogg": "ogg", "audio/opus": "opus",
+  "font/ttf": "ttf", "font/otf": "otf", "font/woff": "woff", "font/woff2": "woff2", "application/font-woff": "woff" };
 
 function nameFrom(url, disposition, type) {
   const m = /filename\*=(?:UTF-8'')?([^;]+)|filename="?([^";]+)"?/i.exec(disposition || "");
@@ -29,42 +31,18 @@ function nameFrom(url, disposition, type) {
 async function fromUrl(url) {
   $("loadmsg").textContent = `Fetching ${url.length > 80 ? url.slice(0, 80) + "…" : url}`;
   show("loading");
-  let bytes, type = "", disp = "";
+  const tabId = Number(params.get("tab"));
   try {
-    const r = await fetch(url, { credentials: "include" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    type = r.headers.get("content-type") || "";
-    disp = r.headers.get("content-disposition") || "";
-    if (params.get("page") && /text\/html/.test(type)) throw new Error("html");
-    bytes = new Uint8Array(await r.arrayBuffer());
+    if (!tabId) throw new Error("no source tab");
+    // Download inside the tab the file came from: extension pages are not allowed to reach the
+    // network (connect-src only permits the local deep scanner).
+    const got = await chrome.runtime.sendMessage({ op: "fetchInTab", tabId, frameId: Number(params.get("frame") || 0), url });
+    if (!got || got.error) throw new Error(got?.error || "no result");
+    if (params.get("page") && /text\/html/.test(got.type || "")) return fail("This is a web page, not a file. Right-click an image, a PDF, or a link to a file instead.");
+    return run({ name: nameFrom(url, got.disposition, got.type), type: got.type || "", bytes: fromB64(got.b64), source: url });
   } catch (e) {
-    if (e.message === "html") return fail("This is a web page, not a file. Right-click an image, a PDF, or a link to a file instead.");
-    // some files only load with the page's own cookies / origin
-    const tabId = Number(params.get("tab"));
-    if (tabId) {
-      const got = await chrome.runtime.sendMessage({ op: "fetchInTab", tabId, frameId: Number(params.get("frame") || 0), url }).catch((x) => ({ error: String(x) }));
-      if (got && !got.error) { bytes = fromB64(got.b64); type = got.type; disp = got.disposition; }
-    }
-    if (!bytes) {
-      const origin = originPattern(url);
-      if (origin && !(await chrome.permissions.contains({ origins: [origin] }))) return askAccess(url, origin);
-      return fail(`Couldn't download the file (${esc(e.message || e)}). If it needs a login, download it and drop it here instead.`);
-    }
+    return fail(`Couldn't download the file (${esc(e.message || e)}). If it needs a login, download it and drop it here instead.`);
   }
-  return run({ name: nameFrom(url, disp, type), type, bytes, source: url });
-}
-
-function originPattern(url) {
-  try { const x = new URL(url); return /^https?:$/.test(x.protocol) ? `${x.protocol}//${x.hostname}/*` : null; } catch { return null; }
-}
-
-// Files on sites outside the built-in list need a one-time OK for that site (an optional host permission).
-function askAccess(url, origin) {
-  const host = new URL(url).hostname;
-  fail(`To check this file, unredact.tools needs your OK to download from <b>${esc(host)}</b>. The file is still only read on this device.<br><br><button class="btn primary" id="grant">Allow ${esc(host)}</button>`);
-  $("grant").onclick = async () => {
-    if (await chrome.permissions.request({ origins: [origin] }).catch(() => false)) fromUrl(url);
-  };
 }
 
 function fail(msg) {
@@ -74,6 +52,31 @@ function fail(msg) {
   show("drop");
 }
 
+// ---- local-only proof: count real network requests made while scanning or cleaning.
+// Extension-internal URLs and the optional localhost deep scan are not network.
+let netCount = 0;
+const isNetwork = (u) => {
+  try {
+    const x = new URL(String(u?.url ?? u), location.href);
+    return /^https?:$/.test(x.protocol) && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(x.hostname);
+  } catch { return false; }
+};
+async function metered(fn) {
+  const prev = window.fetch;
+  window.fetch = function (...a) { if (isNetwork(a[0])) netCount++; return prev.apply(this, a); };
+  try { return await fn(); } finally { window.fetch = prev; }
+}
+function paintLocal() {
+  const b = $("local");
+  b.classList.toggle("bad", netCount > 0);
+  b.textContent = netCount ? `! ${netCount} network request${netCount === 1 ? "" : "s"} during processing` : "● local only · 0 network requests during processing";
+}
+
+async function sha256(bytes) {
+  const d = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 let current = null;
 
 async function run(file) {
@@ -81,7 +84,8 @@ async function run(file) {
   $("loadmsg").textContent = `Checking ${file.name}…`;
   show("loading");
   document.title = `${file.name} · unredact.tools`;
-  const report = await scan(file);
+  const report = await metered(() => scan(file));
+  paintLocal();
   current = { file, report };
   show("loading", false);
   render(file, report);
@@ -122,7 +126,7 @@ function render(file, r) {
   const v = $("verdict");
   if (!r.kind) {
     v.className = "verdict";
-    v.innerHTML = `Not a file type the extension can read yet.<small>Supported: JPEG, PNG, WebP, HEIC/TIFF (read-only), PDF, Word, Excel, PowerPoint, MP4/MOV (read-only), plain text.</small>`;
+    v.innerHTML = `Not a file type the extension can read yet.<small>Supported: JPEG, PNG, WebP, HEIC, TIFF, PDF, Word, Excel, PowerPoint, MP4/MOV, MP3/FLAC/WAV/OGG, TTF/OTF/WOFF, plain text.</small>`;
   } else if (leaks.length) {
     const tags = [...new Set(leaks.map((f) => f.tag))];
     v.className = "verdict bad";
@@ -138,6 +142,7 @@ function render(file, r) {
   $("clean").hidden = !r.cleanable || !r.findings.length;
   $("clean").title = r.cleanNote || "";
   show("cleanres", false);
+  show("beforeafter", false);
 
   const facts = Object.entries(r.facts);
   show("gives-h", facts.length > 0);
@@ -172,27 +177,40 @@ $("clean").onclick = async () => {
   b.disabled = true;
   b.textContent = "Cleaning…";
   try {
-    const res = await clean(current.file, current.report);
+    const res = await metered(() => clean(current.file, current.report));
+    paintLocal();
     if (!res) throw new Error("This file type can't be cleaned in the browser.");
     const before = current.report.leaks(settings.minSeverity).length;
     const after = res.after.leaks(settings.minSeverity);
     const name = current.file.name.replace(/(\.[^.]+)?$/, ".clean$1");
     download(res.bytes, name, res.mime);
+    const [h0, h1] = await Promise.all([sha256(current.file.bytes), sha256(res.bytes)]);
     $("cleanres").innerHTML = `<b class="${after.length ? "bad" : "good"}">${before} → ${after.length} leaks</b> · saved <code>${esc(name)}</code> (${fmtBytes(res.bytes.length)}).
       ${res.note === "flattened" ? "Pages were flattened to images so covered text is really gone." : ""}
-      ${after.length ? `<br>Still present: ${after.map((f) => esc(f.title)).join(", ")}. ${esc(current.report.cleanNote)}` : ""}`;
+      ${after.length ? `<br>Still present: ${after.map((f) => esc(f.title)).join(", ")}. ${esc(current.report.cleanNote)}` : ""}
+      <div class="receipt"><div><span>sha256 before</span><code>${h0}</code></div><div><span>sha256 after</span><code>${h1}</code></div></div>`;
     show("cleanres");
 
-    // Before/after: facts that were in the original and are gone from the clean copy.
+    // Before/after: facts (or findings) that were in the original and are gone from the clean copy.
     const removed = [];
     for (const [bucket, vals] of Object.entries(current.report.facts)) {
       const kept = res.after.facts[bucket] || [];
-      for (const v of vals) if (!kept.includes(v)) removed.push([bucket, v]);
+      for (const v of vals) if (!kept.includes(v)) removed.push([bucket, FACT_LABELS[bucket] || bucket, v]);
+    }
+    if (!removed.length) {
+      const keptKeys = new Set(res.after.findings.map((f) => `${f.title}\0${f.detail}`));
+      for (const f of current.report.leaks(settings.minSeverity)) {
+        if (!keptKeys.has(`${f.title}\0${f.detail}`)) {
+          removed.push([f.category || "hidden", f.tag || f.title, f.detail ? `${f.title}: ${f.detail.slice(0, 100)}` : f.title]);
+        }
+      }
     }
     if (removed.length) {
-      $("removed-list").innerHTML = removed.map(([bucket, v]) => {
-        const n = Math.max(2, v.length);
-        return `<div class="removed-pair"><div class="lbl">${esc(FACT_LABELS[bucket] || bucket)}</div><span class="old">${esc(v)}</span><span class="bar" style="width:${n * 0.62}ch"></span><span class="new">removed</span></div>`;
+      const pinSvg = `<svg class="pin" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.2 4.5 8.5 4.5 8.5s4.5-5.3 4.5-8.5A4.5 4.5 0 0 0 8 1.5Zm0 6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" fill="currentColor"/></svg>`;
+      $("removed-list").innerHTML = removed.map(([bucket, label, v]) => {
+        const ch = Math.max(4, Math.min(20, Math.round(v.length * 0.6)));
+        const icon = bucket === "location" ? pinSvg : "";
+        return `<div class="removed-pair"><div class="lbl">${icon}${esc(label)}</div><div class="diff"><span class="old">${esc(v)}</span><span class="bar" style="width:${ch}ch" role="img" aria-label="removed"></span></div></div>`;
       }).join("");
       show("beforeafter");
     } else {

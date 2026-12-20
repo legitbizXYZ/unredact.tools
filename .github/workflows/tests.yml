@@ -12,8 +12,18 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
-      - run: pip install -e ".[dev,vision,web,geo]"
+      - run: pip install -e ".[dev,vision,web,geo]" ruff
+      - run: ruff check --select E,F --ignore E501,E731,E402,E741,F841,F541 unredact_tools tests
       - run: pytest -q
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/test_extension.mjs
 
   installer:
     # runs the real one-line installer on clean Linux and macOS runners

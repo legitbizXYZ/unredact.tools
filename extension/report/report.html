@@ -21,7 +21,7 @@
     <label class="zone" id="zone" tabindex="0">
       <input type="file" id="file" hidden>
       <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M12 6h17l9 9v27H12z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 6v9h9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><rect x="17" y="24" width="16" height="4" fill="currentColor"/><rect x="17" y="32" width="10" height="4" fill="currentColor"/></svg>
-      <strong>Drop a file here or click to choose</strong><span>JPEG · PNG · WebP · HEIC · PDF · DOCX · XLSX · PPTX · MP4 · MOV · text</span>
+      <strong>Drop a file here or click to choose</strong><span>JPEG · PNG · WebP · HEIC · TIFF · PDF · DOCX · XLSX · PPTX · MP4 · MOV · MP3 · FLAC · WAV · OGG · TTF · OTF · WOFF · text</span>
     </label>
     <div class="privacy"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Read inside this browser by the extension. The file isn't uploaded to unredact.tools or anywhere else.</span></div>
   </section>
@@ -47,6 +47,7 @@
       <button class="btn ghost" id="orig">Download original</button>
       <button class="btn ghost" id="deep" hidden>Deep scan with local app</button>
     </div>
+    <div class="local" id="local" role="status" title="The extension can only reach the network through the tab you came from, plus the optional local deep scanner on 127.0.0.1.">● local only · 0 network requests during processing</div>
     <div class="cleanres" id="cleanres" hidden></div>
     <div class="beforeafter" id="beforeafter" hidden>
       <h2>Removed from the clean copy</h2>
