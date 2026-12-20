@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "unredact.tools",
   "short_name": "unredact",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "See what a file gives away before you upload it. Catches GPS, authors, fake redactions and hidden text, then cleans it. 100% local.",
   "homepage_url": "https://unredact.tools",
   "minimum_chrome_version": "116",

@@ -105,6 +105,14 @@ built by legit{biz} --research. we publish the code. we publish the receipts.
 
 **Privacy policy URL:** https://unredact.tools/privacy
 
+## What's new in 0.2.0
+
+- Pasted screenshots and files are checked too, not just file-picker and drag-and-drop uploads.
+- Each site can **ask first**, **clean automatically**, or be **off** (Settings).
+- **Batch mode**: `Alt+Shift+U` (or Batch in the popup) cleans several files into one `.zip` with a receipt.
+- Clean copies show the **SHA-256 before and after**, and the report shows **0 network requests during processing**.
+- More formats: TIFF and HEIC cleaned, MP4/MOV metadata removed, MP3/FLAC/WAV tags, font metadata.
+
 ## Images
 
 | Slot | File |

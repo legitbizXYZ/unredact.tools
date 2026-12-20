@@ -41,7 +41,7 @@ def post(path, fx, name, **form):
 def test_index_and_headers():
     r = client.get("/")
     assert r.status_code == 200 and "unredact" in r.text
-    assert r.headers["cache-control"] == "public, max-age=600, stale-while-revalidate=86400, stale-if-error=604800"
+    assert r.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
     assert "default-src 'self'" in r.headers["content-security-policy"]
     for asset in ("app.js", "app.css", "favicon.svg"):
         assert client.get(f"/static/{asset}").status_code == 200
@@ -52,7 +52,7 @@ def test_about_and_contact():
     for path, text in (("/about", "What it does"), ("/contact", "mailto:"), ("/donate", "bc1q8hdtgw3f8fan587ey3jqy073d0wv2k07vu98d9")):
         r = client.get(path)
         assert r.status_code == 200 and text in r.text
-        assert r.headers["cache-control"] == "public, max-age=600, stale-while-revalidate=86400, stale-if-error=604800"
+        assert r.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
 
 
 def test_caching_compression_and_www_redirect():
@@ -260,7 +260,7 @@ def test_api_origin_split(monkeypatch):
     monkeypatch.setattr(web, "API_HOST", "api.example.test")
     r = client.get("/about")
     assert "connect-src 'self' https://api.example.test" in r.headers["content-security-policy"]
-    assert r.headers["cache-control"] == "public, max-age=600, stale-while-revalidate=86400, stale-if-error=604800"
+    assert r.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
     assert client.get("/api/info").headers["cache-control"] == "no-store"
     r = client.get("/about?x=1", headers={"host": "api.example.test"}, follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"] == web.SITE + "/about?x=1"

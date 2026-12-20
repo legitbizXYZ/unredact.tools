@@ -93,10 +93,24 @@ async function paintDeep() {
   $("deepallow").hidden = !o || (await granted([o]));
 }
 $("deepallow").onclick = async () => { const o = deepOrigin(s.deepScanUrl); if (o) await requestHosts([o]); paintDeep(); };
-$("deepScanUrl").addEventListener("change", () => setTimeout(paintDeep));
+// The extension's CSP only lets it reach the local scanner, so reject anything else here
+// instead of letting the Deep scan button fail silently.
+const loopback = (v) => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(v);
+$("deepScanUrl").addEventListener("input", (e) => e.target.setCustomValidity(""));
+$("deepScanUrl").addEventListener("change", (e) => {
+  const v = e.target.value.trim();
+  if (v && !loopback(v)) {
+    e.target.setCustomValidity("Use localhost or 127.0.0.1: the extension isn't allowed to reach other hosts.");
+    e.target.reportValidity();
+    return;
+  }
+  e.target.setCustomValidity("");
+  save({ deepScanUrl: v });
+  setTimeout(paintDeep);
+});
 paintDeep();
 
-for (const k of ["minSeverity", "deepScanUrl", "maxMB"]) {
+for (const k of ["minSeverity", "maxMB"]) {
   $(k).value = s[k];
   $(k).addEventListener("change", (e) => save({ [k]: k === "maxMB" ? Math.max(1, Math.min(45, Number(e.target.value) || 25)) : e.target.value.trim() }));
 }
