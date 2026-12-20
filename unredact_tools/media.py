@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 
 from .common import scan_strings
 from .model import Report
+
+FFMPEG_TIMEOUT = int(os.environ.get("UNREDACT_FFMPEG_TIMEOUT", "30"))
 
 LOC_KEYS = ("location", "location-eng", "com.apple.quicktime.location.iso6709",
             "com.android.capture.location", "xyz")
@@ -34,8 +37,16 @@ def scan_media(path, report: Report | None = None) -> Report:
     if not have_ffmpeg():
         report.errors.append("ffprobe/ffmpeg not installed - install ffmpeg for audio/video support")
         return report
-    out = subprocess.run(["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format",
-                          "-show_streams", path], capture_output=True, text=True)
+    abs_path = os.path.abspath(str(path))
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format",
+             "-show_streams", abs_path],
+            capture_output=True, text=True, timeout=FFMPEG_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        report.errors.append("ffprobe timed out")
+        return report
     try:
         info = json.loads(out.stdout or "{}")
     except json.JSONDecodeError:
@@ -82,12 +93,18 @@ def scan_media(path, report: Report | None = None) -> Report:
 def sanitize_media(path, out_path):
     if not have_ffmpeg():
         raise RuntimeError("ffmpeg not installed")
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path,
+    abs_in = os.path.abspath(str(path))
+    abs_out = os.path.abspath(str(out_path))
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", abs_in,
            "-map", "0:v?", "-map", "0:a?", "-map", "0:s?",  # drops data/GPS tracks
            "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1",
            "-c", "copy", "-fflags", "+bitexact", "-flags:v", "+bitexact",
            "-flags:a", "+bitexact"]
-    if out_path.lower().endswith((".mp4", ".mov", ".m4a", ".m4v")):
+    if abs_out.lower().endswith((".mp4", ".mov", ".m4a", ".m4v")):
         cmd += ["-movflags", "+faststart"]
-    subprocess.run(cmd + [out_path], check=True)
+    try:
+        subprocess.run(cmd + [abs_out], check=True, capture_output=True, text=True,
+                       timeout=FFMPEG_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError("ffmpeg timed out") from e
     return out_path

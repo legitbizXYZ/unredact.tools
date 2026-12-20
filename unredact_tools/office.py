@@ -19,7 +19,39 @@ A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 SS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
-PARSER = etree.XMLParser(recover=True, huge_tree=True, remove_blank_text=False)
+PARSER = etree.XMLParser(
+    recover=True,
+    resolve_entities=False,
+    no_network=True,
+    load_dtd=False,
+    remove_blank_text=False,
+)
+
+MAX_PART_BYTES = 25 * 1024 * 1024
+MAX_TOTAL_BYTES = 150 * 1024 * 1024
+
+
+def _safe_read(z: zipfile.ZipFile, name: str, budget: list[int]) -> bytes:
+    """Read a zip member with strict decompressed size limits (anti-zip-bomb)."""
+    try:
+        info = z.getinfo(name)
+    except KeyError:
+        return b""
+    if info.file_size > MAX_PART_BYTES or info.file_size > budget[0]:
+        raise ValueError(f"Office archive part {name!r} exceeds decompressed size limit")
+    chunks = []
+    size = 0
+    with z.open(info, "r") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            size += len(chunk)
+            budget[0] -= len(chunk)
+            if size > MAX_PART_BYTES or budget[0] < 0:
+                raise ValueError(f"Office archive part {name!r} exceeds decompressed size limit")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _w(tag):
@@ -91,11 +123,21 @@ def scan_office(raw: bytes, report: Report | None = None, label="document", dept
         report.add("low", "time", "Zip entry timestamps",
                    f"{min(stamps)} .. {max(stamps)} (local time of whoever saved it)", "zip")
 
+    budget = [MAX_TOTAL_BYTES]
+
     def read(n):
-        try:
-            return z.read(n)
-        except KeyError:
-            return b""
+        return _safe_read(z, n, budget)
+
+    try:
+        return _scan_office_zip(z, names, kind, report, read, depth, visual)
+    except ValueError as e:
+        report.errors.append(str(e))
+        return report
+    finally:
+        z.close()
+
+
+def _scan_office_zip(z, names, kind, report, read, depth, visual) -> Report:
 
     # ---- core / app / custom properties
     root = _xml(read("docProps/core.xml"))
@@ -349,9 +391,10 @@ def scan_office(raw: bytes, report: Report | None = None, label="document", dept
 # ====================================================================== sanitize
 class Package:
     def __init__(self, raw):
-        z = zipfile.ZipFile(io.BytesIO(raw))
-        self.order = z.namelist()
-        self.parts = {n: z.read(n) for n in self.order}
+        budget = [MAX_TOTAL_BYTES]
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            self.order = z.namelist()
+            self.parts = {n: _safe_read(z, n, budget) for n in self.order}
 
     @staticmethod
     def rels_for(part):

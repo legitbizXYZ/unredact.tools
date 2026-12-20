@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>About · unredact.tools</title>
+<meta name="description" content="Your files are talking. unredact.tools inspects photos, PDFs, Office files, media and text for metadata, failed redactions and hidden artifacts, then rebuilds a clean copy.">
+<link rel="canonical" href="https://unredact.tools/about">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="unredact.tools">
+<meta property="og:title" content="About · unredact.tools">
+<meta property="og:description" content="Your files are talking. unredact.tools inspects photos, PDFs, Office files, media and text for metadata, failed redactions and hidden artifacts, then rebuilds a clean copy.">
+<meta property="og:url" content="https://unredact.tools/about">
+<meta property="og:image" content="https://unredact.tools/static/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+  <nav>
+    <a href="/extension">Chrome extension</a>
+    <a href="/about" aria-current="page">About</a>
+    <a href="/contact">Contact</a>
+    <a href="/donate">Donate</a>
+    <a href="https://github.com/legitbizXYZ/unredact.tools" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </nav>
+</header>
+
+<main class="prose">
+  <p class="eyebrow">about</p>
+  <h1>Your files are talking. This makes them <span class="hl">stop</span>.</h1>
+  <p class="lede">unredact.tools inspects photos, PDFs, Office documents, media and text for hidden metadata, failed redactions and tracking artifacts — then rebuilds a clean copy and verifies nothing survived.</p>
+
+  <h2>Why it exists</h2>
+  <p>Files carry far more than what renders on screen. A phone photo holds GPS coordinates, altitude, timestamps, camera and lens serials, and an uncropped embedded thumbnail. A PDF holds live text underneath black rectangles and every incremental save. A Word document holds tracked deletions, comments, author names and local file paths. A scanned page can encode the printer's serial number and print timestamp in yellow tracking dots.</p>
+  <p>Most metadata removers delete a shortlist of known tags and silently pass everything else through. unredact.tools audits the whole file, translates the findings into plain answers, and rebuilds the clean output from visible content only.</p>
+
+  <h2>What it does</h2>
+  <ul>
+    <li><strong>Scan.</strong> Checks metadata blocks, PDF revisions, failed redactions, embedded thumbnails and attachments, OCR text, faces, license plates, QR/barcodes, printer tracking dots and invisible Unicode watermarks — summarized by where, who, which device, when, what software and what's hidden.</li>
+    <li><strong>Sanitize.</strong> Rebuilds a clean copy from visible content only instead of stripping fields one by one, then re-scans the output before download to prove it comes back clean. Your original file is never modified.</li>
+  </ul>
+
+  <h2>Who it's for</h2>
+  <p>Anyone who shares files with people or platforms they don't fully trust:</p>
+  <ul>
+    <li><strong>Journalists and sources</strong> publishing documents without exposing whose copy they came from.</li>
+    <li><strong>Whistleblowers</strong> handing over evidence without handing over their identity.</li>
+    <li><strong>Lawyers and paralegals</strong> filing redacted PDFs that actually stay redacted.</li>
+    <li><strong>People escaping stalking or abuse</strong> sharing photos without leaking where they live or work.</li>
+    <li><strong>Activists and organizers</strong> posting from the ground without identifying the people in frame.</li>
+    <li><strong>Researchers and investigators</strong> sanitizing material before passing it on.</li>
+    <li><strong>Anyone else</strong> uploading a photo, listing an item or sending a document who would rather the file didn't say more than intended.</li>
+  </ul>
+
+  <h2>Real-world failures</h2>
+  <table>
+    <thead><tr><th>Year</th><th>What happened</th></tr></thead>
+    <tbody>
+      <tr><td>2012</td><td>John McAfee was located while hiding from authorities via GPS coordinates left in the EXIF metadata of a photo posted by a journalist.</td></tr>
+      <tr><td>2017</td><td>The source of a leaked NSA document was identified from yellow printer tracking dots on the scan, encoding the printer serial and print time.</td></tr>
+      <tr><td>2019</td><td>A "redacted" court filing in the Paul Manafort case used black boxes over live text; reporters copied the hidden text out in minutes.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>How your files are handled</h2>
+  <p>Static pages load through Cloudflare so they stay fast, but file uploads and contact messages go directly to our server and never pass through a CDN. Each upload is processed inside a private temporary directory that is deleted before the response is sent. Nothing is stored or logged beyond an aggregate counter of files checked and cleaned — no filenames, no IPs, no cookies, no analytics, no third-party scripts.</p>
+  <p>Don't trust a web server with sensitive material. Own your tools and install from <a href="https://pypi.org/project/unredact-tools/" target="_blank" rel="noopener noreferrer">PyPI</a> to run locally on your own machine, in CI, or over the Tor onion mirror:</p>
+<pre class="cli"><span>$</span> pip install unredact-tools            <span># CLI</span>
+<span>$</span> pip install "unredact-tools[all]"     <span># + HEIC, OCR/vision, web UI, geo</span>
+<span>$</span> unredact.tools web                    <span># local web UI</span></pre>
+
+  <h2>Open source &amp; research</h2>
+  <p>unredact.tools is MIT-licensed and open source on <a href="https://github.com/legitbizXYZ/unredact.tools" target="_blank" rel="noopener noreferrer">GitHub</a> and <a href="https://pypi.org/project/unredact-tools/" target="_blank" rel="noopener noreferrer">PyPI</a>, with a CLI, local web UI, and <a href="/extension">Chrome extension</a>.</p>
+  <p>Built and maintained by <a href="https://research.legitbiz.xyz" target="_blank" rel="noopener noreferrer">legit{biz} —research</a>, an independent security research project publishing advisories, writeups and local-first privacy/OSINT tools. Found a bug or a leak it missed? <a href="/contact">Report it</a>.</p>
+</main>
+
+<footer>
+  <span>unredact.tools</span>
+  <span>Original files are never modified. Every clean copy is re-scanned before you get it.</span>
+  <span>Tor mirror: <a class="onion" href="http://unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion/" rel="noopener noreferrer">unred42id7l3elhrlj2oveau3vg2osq2w3qzguj4ajxrg3vycohoueyd.onion</a></span>
+  <span><a href="/guides">Guides</a></span>
+  <span>Developed by <a href="https://research.legitbiz.xyz" rel="noopener noreferrer">legit{biz} --research</a></span>
+</footer>
+</body>
+</html>

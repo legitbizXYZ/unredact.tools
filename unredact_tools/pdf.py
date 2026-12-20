@@ -112,7 +112,11 @@ def _revisions(raw: bytes):
 
 
 def scan_pdf(path, report: Report | None = None, visual: bool = True) -> Report:
-    raw = open(path, "rb").read() if isinstance(path, str) else path
+    if isinstance(path, str):
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    else:
+        raw = path
     report = report or Report(str(path), "application/pdf")
     report.filetype = "application/pdf"
     try:
@@ -120,6 +124,13 @@ def scan_pdf(path, report: Report | None = None, visual: bool = True) -> Report:
     except Exception as e:  # noqa: BLE001
         report.errors.append(f"cannot open PDF: {e}")
         return report
+    try:
+        return _scan_pdf_doc(doc, raw, report, visual)
+    finally:
+        doc.close()
+
+
+def _scan_pdf_doc(doc, raw: bytes, report: Report, visual: bool) -> Report:
     if doc.needs_pass:
         report.add("info", "structure", "Encrypted PDF - needs password", "", "file")
         return report
@@ -166,8 +177,8 @@ def scan_pdf(path, report: Report | None = None, visual: bool = True) -> Report:
             old = raw[:end]
             report.artifact(f"revision_{n}.pdf", old, "earlier saved version")
             try:
-                od = pymupdf.open(stream=old, filetype="pdf")
-                old_words = set("".join(p.get_text() for p in od).split())
+                with pymupdf.open(stream=old, filetype="pdf") as od:
+                    old_words = set("".join(p.get_text() for p in od).split())
                 gone = [w for w in old_words if w not in final_text]
                 lost.extend(gone)
             except Exception:  # noqa: BLE001
@@ -336,34 +347,39 @@ def sanitize_pdf(path, out_path, mode="raster", dpi=200, visual: VisualOpts | No
                  notes: list | None = None):
     """mode='raster': every page flattened to a picture (Dangerzone-style, removes EVERYTHING).
     mode='text': keep selectable text; burn in redactions, scrub metadata/JS/attachments/annots."""
-    src = pymupdf.open(path)
+    with pymupdf.open(path) as src:
+        return _sanitize_pdf_doc(src, out_path, mode=mode, dpi=dpi, visual=visual, notes=notes)
+
+
+def _sanitize_pdf_doc(src, out_path, mode="raster", dpi=200, visual: VisualOpts | None = None,
+                      notes: list | None = None):
     if mode == "raster":
-        out = pymupdf.open()
-        visual = visual or VisualOpts()
-        notes = notes if notes is not None else []
-        for pno, page in enumerate(src, 1):
-            pix = page.get_pixmap(dpi=dpi, annots=False)
-            png = pix.tobytes("png")
-            if visual.any():  # pixel-level clean-up of the rendered page (dots, faces, codes...)
-                try:
-                    page_notes = []
-                    img = apply_visual(Image.open(io.BytesIO(png)).convert("RGB"), visual,
-                                       page_notes)
-                    notes.extend(f"page {pno}: {n}" for n in page_notes)
-                    buf = io.BytesIO()
-                    img.save(buf, "PNG")
-                    png = buf.getvalue()
-                except RuntimeError:
-                    raise
-                except Exception:  # noqa: BLE001
-                    pass
-            img = Image.open(io.BytesIO(png)).convert("RGB")
-            buf = io.BytesIO()
-            img.save(buf, "JPEG", quality=90)
-            newp = out.new_page(width=page.rect.width, height=page.rect.height)
-            newp.insert_image(newp.rect, stream=buf.getvalue())
-        out.set_metadata({})
-        data = out.tobytes(garbage=4, deflate=True)
+        with pymupdf.open() as out:
+            visual = visual or VisualOpts()
+            notes = notes if notes is not None else []
+            for pno, page in enumerate(src, 1):
+                pix = page.get_pixmap(dpi=dpi, annots=False)
+                png = pix.tobytes("png")
+                if visual.any():  # pixel-level clean-up of the rendered page (dots, faces, codes...)
+                    try:
+                        page_notes = []
+                        img = apply_visual(Image.open(io.BytesIO(png)).convert("RGB"), visual,
+                                           page_notes)
+                        notes.extend(f"page {pno}: {n}" for n in page_notes)
+                        buf = io.BytesIO()
+                        img.save(buf, "PNG")
+                        png = buf.getvalue()
+                    except RuntimeError:
+                        raise
+                    except Exception:  # noqa: BLE001
+                        pass
+                img = Image.open(io.BytesIO(png)).convert("RGB")
+                buf = io.BytesIO()
+                img.save(buf, "JPEG", quality=90)
+                newp = out.new_page(width=page.rect.width, height=page.rect.height)
+                newp.insert_image(newp.rect, stream=buf.getvalue())
+            out.set_metadata({})
+            data = out.tobytes(garbage=4, deflate=True)
     else:
         for page in src:
             boxes = _redaction_boxes(page)

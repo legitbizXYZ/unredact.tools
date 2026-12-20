@@ -36,15 +36,17 @@ classifiers = [
   "Topic :: Office/Business",
   "Topic :: Security",
   "Topic :: Utilities",
+  "Environment :: Web Environment",
 ]
 dependencies = ["pillow>=10.3", "pymupdf>=1.24", "pikepdf>=8", "lxml>=5"]
 
 [project.optional-dependencies]
 heic = ["pillow-heif>=0.16"]
 vision = ["opencv-python-headless>=4.8", "zxing-cpp>=2.2", "numpy>=1.24"]
-dev = ["pytest", "piexif", "python-docx>=1.2", "openpyxl", "python-pptx"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 geo = ["geonamescache>=2.0"]
-all = ["unredact-tools[heic,vision,geo]"]
+dev = ["pytest", "httpx", "piexif", "python-docx>=1.2", "openpyxl", "python-pptx"]
+all = ["unredact-tools[heic,vision,web,geo]"]
 
 [project.urls]
 Homepage = "https://unredact.tools"
@@ -61,10 +63,11 @@ unredact = "unredact_tools.cli:main"
 unredact-file = "unredact_tools.cli:main"  # legacy alias
 
 [tool.setuptools]
-packages = ["unredact_tools", "unredact_tools.models"]
+packages = ["unredact_tools", "unredact_tools.models", "unredact_tools.web"]
 
 [tool.setuptools.package-data]
 "unredact_tools.models" = ["*.onnx", "LICENSE-*", "README.md"]
+"unredact_tools.web" = ["static/*", "guides/*"]
 
 [tool.setuptools_scm]
 fallback_version = "0.0.0"

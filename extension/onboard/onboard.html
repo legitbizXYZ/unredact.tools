@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to unredact.tools</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="../report/report.css">
+<style>
+  main { max-width: 720px; }
+  .top { max-width: 720px; }
+  .stepper { display: flex; gap: 8px; align-items: center; margin-top: 28px; font-size: 11.5px; color: var(--dim); flex-wrap: wrap; }
+  .stepper .dot { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .stepper .dot.active { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .stepper .dot.done { border-color: var(--line); color: var(--muted); }
+  .stepper .dot b { font-weight: 600; color: inherit; opacity: .6; }
+  .stepper .dot.done b { font-size: 0; opacity: 1; color: var(--accent); }
+  .stepper .dot.done b::before { content: "✓"; font-size: 11.5px; }
+  .step h1 { margin-top: 22px; }
+  .welcome { border: 1px solid var(--accent-border); background: var(--accent-bg); border-radius: var(--r); padding: 16px 18px; margin-top: 18px; font-size: 13px; color: var(--muted); box-shadow: 0 0 24px rgba(16, 185, 129, .08); line-height: 1.65; }
+  .welcome b { color: var(--text-strong); }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-top: 14px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line-subtle); font-size: 13px; color: var(--text-strong); }
+  .item:first-child { border-top: 0; }
+  .item .lbl { flex: 1; min-width: 0; }
+  .item .sub { color: var(--dim); font-size: 11.5px; margin-top: 2px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 22px; }
+  .btn.link { background: transparent; border-color: transparent; color: var(--muted); padding: 9px 10px; }
+  .btn.link:hover { background: transparent; border-color: transparent; color: var(--text-strong); box-shadow: none; }
+  .demo-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed var(--accent-border); border-radius: var(--r); background: var(--panel); }
+  .demo-card img { width: 88px; height: 88px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; }
+  .demo-card .fname { font: 600 13.5px var(--mono); color: var(--text-strong); }
+  .demo-card .sub { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .demo-card .pill { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: 4px; padding: 2px 7px; }
+  .demo-scan { display: flex; gap: 10px; align-items: center; color: var(--muted); padding: 28px 0; font-size: 13px; }
+  .demo-box { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .demo-box .verdict { padding: 16px 18px; font-size: 19px; }
+  .demo-box .verdict .n { font-size: 34px; }
+  .demo-findings { padding: 0 18px 14px; }
+  .demo-after { margin-top: 14px; }
+  .demo-after .beforeafter { margin: 0; }
+</style>
+<script type="module" src="onboard.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://unredact.tools" target="_blank" rel="noreferrer"><span class="br">[</span>unredact<span class="dot">.</span>tools<span class="br">]</span></a>
+</header>
+<main>
+
+<div class="stepper" id="stepper" aria-label="Setup steps">
+  <span class="dot" data-step="1"><b>1</b>Welcome</span>
+  <span class="dot" data-step="2"><b>2</b>Sites</span>
+  <span class="dot" data-step="3"><b>3</b>Live demo</span>
+  <span class="dot" data-step="4"><b>4</b>Ready</span>
+</div>
+
+<section id="step1" class="step">
+  <h1>Welcome to <span class="hl">unredact.tools</span></h1>
+  <p class="lede">Photos, PDFs and Office files carry more than you think: GPS coordinates, owner names, device serials, text under black boxes, deleted revisions. unredact.tools scans them on this device <b>before they're uploaded anywhere</b>, and lets you send a cleaned copy instead.</p>
+  <div class="welcome"><b>Private by design.</b> Everything is scanned and cleaned inside this browser. No file is ever sent to unredact.tools or to anyone else.</div>
+  <div class="row"><button class="btn" id="next1" type="button">Next</button></div>
+</section>
+
+<section id="step2" class="step" hidden>
+  <h1>Where it works</h1>
+  <p class="lede">Turn on the sites you upload to: Gmail, Outlook, Slack, Discord, X, Reddit, LinkedIn, Drive, Dropbox and more. File pickers and drag-and-drop uploads there are held for a moment, scanned, and cleaned with your OK.</p>
+  <div class="list">
+    <div class="item"><div class="lbl">Gmail, Outlook, Drive <div class="sub">Google and Microsoft mail, docs and drive</div></div></div>
+    <div class="item"><div class="lbl">Slack, Discord, Telegram, WhatsApp <div class="sub">Team chat and messaging</div></div></div>
+    <div class="item"><div class="lbl">X, Reddit, Facebook, LinkedIn <div class="sub">Social and professional networks</div></div></div>
+    <div class="item"><div class="lbl">Dropbox, OneDrive, Box, Proton <div class="sub">File storage and secure mail</div></div></div>
+    <div class="item"><div class="lbl">Any other site <div class="sub">Toggle any site from the toolbar popup or add a custom host pattern in Settings</div></div></div>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:12.5px">Pages that are already open need a reload after you allow them. You can also right-click any image, PDF or download link and choose <b>Inspect with unredact.tools</b>.</p>
+  <div class="row">
+    <button class="btn" id="grantall2" type="button">Allow listed sites</button>
+    <button class="btn ghost" id="next2" type="button">Next: live demo</button>
+    <button class="btn link" id="settings2" type="button">Choose sites one by one</button>
+    <button class="btn link" id="back2" type="button">Back</button>
+  </div>
+</section>
+
+<section id="step3" class="step" hidden>
+  <h1>Live demo</h1>
+  <p class="lede">Here is <code>vacation.jpg</code>, a sample phone photo, scanned in this browser. See what it gives away, then download a clean copy.</p>
+  <div class="demo-card">
+    <img id="demo-thumb" src="vacation.jpg" alt="vacation.jpg">
+    <div>
+      <div class="fname">vacation.jpg</div>
+      <div class="sub" id="demo-src">Sample photo · scanned locally in your browser</div>
+      <span class="pill">Sample file</span>
+    </div>
+  </div>
+  <div id="demo-scan" class="demo-scan" hidden><span class="spin"></span><span id="demo-msg">Scanning for leaks…</span></div>
+  <div id="demo-result" hidden>
+    <div class="demo-box">
+      <div id="demo-verdict" class="verdict"></div>
+      <div id="demo-findings" class="demo-findings"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="demo-clean" type="button">Download clean copy</button>
+      <button class="btn link" id="demo-skip" type="button">Skip demo</button>
+      <button class="btn link" id="back3" type="button">Back</button>
+    </div>
+  </div>
+  <div id="demo-after" class="demo-after" hidden>
+    <div class="beforeafter">
+      <h2>Removed from the clean copy</h2>
+      <p class="muted">Values that were in the original photo and are gone from the downloaded copy.</p>
+      <div id="demo-removed"></div>
+    </div>
+    <p class="muted" style="margin-top:10px;font-size:12.5px">Saved <code>vacation.clean.jpg</code> to your downloads. The location, owner name and device details are gone.</p>
+  </div>
+  <div class="row" id="demo-nextrow" hidden>
+    <button class="btn" id="next3" type="button">Continue</button>
+  </div>
+</section>
+
+<section id="step4" class="step" hidden>
+  <h1>You're all set</h1>
+  <p class="lede">unredact.tools is ready. The green toolbar badge counts leaks you've stopped, and the popup shows your running total across uploads. Open Settings anytime to switch sites on or off, or connect the local deep scanner for visual checks (faces, printer dots, OCR).</p>
+  <div class="row">
+    <button class="btn" id="finish" type="button">Open Settings</button>
+    <button class="btn ghost" id="inspect4" type="button">Inspect a file now</button>
+    <button class="btn link" id="back4" type="button">Back</button>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
